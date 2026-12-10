@@ -551,7 +551,7 @@ select{appearance:none;-webkit-appearance:none;
 
 <div id="app">
 <!-- 시험판 표시. 실제 가계부와 헷갈리지 않게 늘 보인다. -->
-<div style="margin:0 16px;padding:9px 12px;border-radius:0 0 12px 12px;background:var(--warn-bg);
+<div id="test-banner" style="margin:0 16px;padding:9px 12px;border-radius:0 0 12px 12px;background:var(--warn-bg);
   color:var(--warn-txt);font-size:13.5px;font-weight:700;text-align:center;letter-spacing:-.3px">
   시험용 · 실제 가계부와 따로 저장됩니다</div>
 
@@ -8808,6 +8808,93 @@ HQ_KEY = 'ourledger_test_hq_v1';
       localStorage.setItem(SKEY, JSON.stringify({ token:o.token, owner:o.owner, repo:o.repo, last:0, err:'' }));
     }
   }catch(e){}
+})();
+
+/* ── 열쇠 없이 보기: 예시 할 일 ────────────────────────────────────
+   열쇠가 없으면 창고에 닿지 않는다. 대신 **누구 집에나 있을 법한** 예시 할 일을 보여 준다.
+   화면 모양과 누르는 느낌만 보는 용도다. 날짜는 오늘을 기준으로 만든다.
+   열쇠를 넣으면 예시(와 예시를 고친 것 전부)를 지운 뒤에 복사본을 받는다 → 예시는 창고에 안 올라간다. */
+var DEMO_KEY = 'ourledger_test_demo_v1';
+function testHasKey(){
+  try{ var o = JSON.parse(localStorage.getItem(SKEY) || '{}'); return !!(o.token && o.owner && o.repo); }
+  catch(e){ return false; }
+}
+function testIsDemo(){ return localStorage.getItem(DEMO_KEY) === '1'; }
+function testDemo(){
+  var now = Date.now(), n = 0;
+  function ym(k){ var d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + k); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function day(k){ var d = new Date(); d.setDate(d.getDate() + k); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function gname(s){ return s.slice(0, 4) + '년 ' + (+s.slice(5, 7)) + '월'; }
+  var h = { v:1, groups:[], todos:[], qs:[], notes:[] }, gid = {};
+  [-1, 0, 1, 2].forEach(function(k){
+    var id = 'ex-g' + (k + 1);
+    gid[k] = id;
+    h.groups.push({ id:id, title:gname(ym(k)), ym:ym(k), ym2:'', updated:now, deleted:false });
+  });
+  function td(k, title, who, o){
+    o = o || {}; n++;
+    var t = { id:'ex-t' + n, title:title, gid:gid[k], who:who, done:!!o.done, doneAt:o.done ? day(-n) : '',
+              due:o.due || '', evId:'', memo:o.memo || '', ord:n, updated:now, deleted:false };
+    h.todos.push(t);
+    (o.qs || []).forEach(function(q, j){
+      h.qs.push({ id:t.id + '-q' + j, todoId:t.id, title:q[0], assume:q[1], where:q[2], answer:'', updated:now, deleted:false });
+    });
+  }
+  td(-1, '안 쓰는 물건 정리', 2);
+  td(0, '자동차 보험 갱신 확인', 2, { due:day(5), memo:'만기 전에 두 군데 견적 받아 보기' });
+  td(0, '치과 정기검진 예약', 0, { qs:[['토요일에도 진료하는지', '모름', '치과에 전화']] });
+  td(0, '정수기 필터 교체', 1, { due:day(12) });
+  td(0, '택배 반품 보내기', 1);
+  td(0, '가습기 청소', 2, { done:true });
+  td(0, '현관 전구 교체', 0, { done:true });
+  td(1, '여권 유효기간 확인', 2);
+  td(1, '겨울 이불 세탁', 1);
+  td(2, '에어컨 필터 청소', 0);
+  return h;
+}
+function testBanner(){
+  var b = $('#test-banner');
+  if(!b) return;
+  if(testIsDemo()){
+    b.innerHTML = '시험용 · 예시 할 일입니다'
+      + '<div style="font-weight:500;font-size:12.5px;margin-top:3px">설정에서 열쇠를 넣으면 가계부 복사본으로 바뀝니다 · '
+      + '<button id="test-reset" style="font:inherit;color:inherit;background:none;border:0;padding:6px 2px;margin:-6px 0;'
+      + 'text-decoration:underline;cursor:pointer">예시 처음으로</button></div>';
+    $('#test-reset').onclick = function(){
+      HQ = testDemo(); hqStore();
+      tdOpenG = {}; tdShowDone = false;
+      refreshAfterSync();
+      toast('예시를 처음으로 돌렸습니다');
+    };
+  }else{
+    b.textContent = '시험용 · 실제 가계부와 따로 저장됩니다';
+  }
+}
+(function(){
+  var realLoad = hqLoad;
+  hqLoad = function(){
+    realLoad();
+    if(!testHasKey() && (testIsDemo() || !hqHasRows())){
+      if(!hqHasRows()){ HQ = testDemo(); hqStore(); }
+      localStorage.setItem(DEMO_KEY, '1');
+    }
+    testBanner();
+  };
+  /* 열쇠를 넣은 뒤 첫 맞추기 직전에 예시를 통째로 지운다. */
+  var realSync = hqSyncNow;
+  hqSyncNow = function(){
+    if(syncReady() && testIsDemo()){
+      HQ = hqBlank(); hqStore(); hqShape = null;
+      localStorage.removeItem(DEMO_KEY);
+      tdOpenG = {}; tdShowDone = false;
+      testBanner();
+      refreshAfterSync();
+    }
+    return realSync();
+  };
+  /* 열쇠가 없을 때는 「처음 준비」 안내를 띄우지 않는다 — 예시를 바로 보게. */
+  var realGuide = guideNeeded;
+  guideNeeded = function(){ return syncReady() ? realGuide() : false; };
 })();
 
 /* ============================================================================
