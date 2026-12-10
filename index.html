@@ -234,6 +234,37 @@ select{appearance:none;-webkit-appearance:none;
 .todo-alert.warn{background:var(--warn-bg);color:var(--warn-txt)}
 .todo-alert.calm{background:var(--line2);color:var(--sub)}
 .todo-alert .grow{flex:1}
+/* 할 일 — 일정 탭 「할 일」 쪽. 한 줄에 동그라미 · 내용 · 작은 표시. */
+.tdcard{padding:16px 18px 4px}
+.tdcard h2{margin:0 0 4px}
+.tdrow{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:12px 0;
+  border-top:1px solid var(--line2);color:var(--txt)}
+.tdlist>.tdrow:first-child{border-top:none}
+.tdsub{padding:0 0 0 4px}
+.tdchk{flex:none;position:relative;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;margin-right:2px}
+.tdchk::before{content:'';position:absolute;inset:-11px}   /* 손가락이 닿는 자리를 넓힌다 */
+.tdrow.done .tdchk,.ev-row.tddone .tdchk{border-color:var(--plus);background:var(--plus)}
+.tdrow.done .tdnm,.ev-row.tddone .nm{text-decoration:line-through;opacity:.55}
+.tdnm{flex:1;min-width:0;font-size:15.5px;font-weight:700;letter-spacing:-.4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdwhen{flex:none;font-size:13.5px;font-weight:700;color:var(--sub)}
+.tdtag{flex:none;font-size:12px;font-weight:700;color:var(--warn-txt);background:var(--warn-bg);
+  border-radius:6px;padding:3px 6px;white-space:nowrap}
+.tdtag.ok{color:var(--plus);background:var(--line2)}
+.tdgroups{padding:2px 18px}
+.tdgrp{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:13px 0;
+  border-top:1px solid var(--line2);font-size:15.5px;letter-spacing:-.4px;color:var(--txt)}
+.tdgroups>.tdgrp:first-child{border-top:none}
+.tdgrp .grow{flex:1;min-width:0}
+.tdgrp .muted{font-weight:600}
+.tdq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;margin-bottom:10px}
+.tdqlbl{font-size:14px;font-weight:700;color:var(--sub);margin:10px 0 7px 2px}
+.tdq>.tdqlbl:first-child{margin-top:0}
+.tdlink{font-size:14px;font-weight:700;color:var(--accent)}
+.tdlink.dan{color:var(--minus)}
+.cal .dot.hollow{background:transparent}
+.leg i.hollow{background:transparent;box-shadow:inset 0 0 0 1.5px var(--sub)}
 /* 다른 폰에서 새로 적은 내역 알림 줄 — 카드 밖, 독립된 둥근 줄(카드 바닥에 붙는 todo-alert와 다른 모양) */
 .new-alert{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
   margin:0 0 12px;padding:12px 16px;border-radius:var(--r2);
@@ -557,6 +588,8 @@ select{appearance:none;-webkit-appearance:none;
            카드 순서는 안 바꾼다(챙길 것이 1,469px 이라 맨 위로 올리면 쓴 돈이 밀려난다).
            누르면 챙길 것 카드로 내려간다. -->
       <button class="todo-alert" id="h-todo-alert" style="display:none"></button>
+      <!-- 이번 달 할 일이 몇 개 남았는지 한 줄. 누르면 일정 탭의 「할 일」로 간다. -->
+      <button class="todo-alert" id="h-hq-alert" style="display:none"></button>
     </div>
 
     <div class="card" id="h-empty" style="display:none"></div>
@@ -649,6 +682,10 @@ select{appearance:none;-webkit-appearance:none;
   <!-- ══════════ 일정 ══════════ -->
   <section class="page" id="pg-cal">
     <div class="head"><h1>일정</h1></div>
+    <div class="seg" id="c-mode" style="grid-template-columns:1fr 1fr">
+      <button data-m="cal" class="on">일정</button><button data-m="todo">할 일</button>
+    </div>
+    <div id="c-calwrap">
     <div id="c-since" style="display:none"></div>
     <div class="monthbar">
       <button id="c-prev">‹</button>
@@ -662,6 +699,8 @@ select{appearance:none;-webkit-appearance:none;
     <div class="leg" id="c-leg"></div>
     <div id="c-warn"></div>
     <div id="c-day"></div>
+    </div>
+    <div id="c-todo" style="display:none"></div>
   </section>
 
   <!-- ══════════ 자산 ══════════ -->
@@ -1133,6 +1172,31 @@ select{appearance:none;-webkit-appearance:none;
   </div>
 </div>
 
+<!-- 할 일 하나 열기 — 일정 시트(#vsheet)와 같은 모양·같은 층. 둘이 함께 열릴 일은 없다. -->
+<div id="todosheet" style="position:fixed;inset:0;z-index:65;background:var(--bg);display:none;flex-direction:column">
+  <div class="sh-head">
+    <button id="td-cancel">취소</button>
+    <div class="ttl" id="td-title">할 일 추가</div>
+    <button id="td-del" class="del" style="display:none">삭제</button>
+  </div>
+  <div class="sh-body" id="td-body"></div>
+  <div class="sh-pad" style="padding:12px 16px">
+    <button class="btn pri" id="td-save" style="margin:0">저장</button>
+  </div>
+</div>
+<!-- 묶음 넣고 고치기 — 할 일 시트(65) 위에서 열린다 -->
+<div id="tgrpsheet" style="position:fixed;inset:0;z-index:69;background:var(--bg);display:none;flex-direction:column">
+  <div class="sh-head">
+    <button id="tg-cancel">취소</button>
+    <div class="ttl" id="tg-title">새 묶음</div>
+    <button id="tg-del" class="del" style="display:none">삭제</button>
+  </div>
+  <div class="sh-body" id="tg-body"></div>
+  <div class="sh-pad" style="padding:12px 16px">
+    <button class="btn pri" id="tg-save" style="margin:0">저장</button>
+  </div>
+</div>
+
 <!-- 처음 준비 안내 시트 -->
 <div id="gsheet" style="position:fixed;inset:0;z-index:59;background:var(--bg);display:none;flex-direction:column">
   <div class="sh-head">
@@ -1597,6 +1661,7 @@ function syncNow(quiet){
   }
   return round().then(function(r){
     syncBusy = false;
+    hqSchedule(300);          /* 가계부를 맞춘 뒤 할 일(hq.json)도 맞춘다 */
     if(r.err){ syncCfg.err = r.err; syncSaveCfg(); }
     /* 올리기가 실패했어도 받아온 것은 이미 이 폰에 합쳐졌으므로 화면은 새로 그린다 */
     if(syncGotNew){ syncGotNew = false; refreshAfterSync(); }
@@ -1609,6 +1674,7 @@ function syncNow(quiet){
     return r;
   })['catch'](function(e){
     syncBusy = false;
+    hqSchedule(300);
     syncCfg.err = '인터넷에 닿지 못했습니다.\n다음에 저절로 다시 맞춥니다.';
     syncSaveCfg();
     if(syncGotNew){ syncGotNew = false; refreshAfterSync(); }
@@ -2660,6 +2726,7 @@ function renderHome(){
       if(card && card.style.display!=='none') card.scrollIntoView({behavior:'smooth', block:'start'});
     };
   }
+  drawHqAlert(isNow);
 
   drawNewAlert();
 
@@ -4902,7 +4969,7 @@ function commitTx(keepOpen){
 /* ＋ 단추는 지금 보고 있는 화면에 맞춰 하는 일이 달라진다.
    일정 탭에서 ＋ 를 눌렀는데 「지출 적기」가 뜨면 엉뚱하기 때문. */
 $('#fab').onclick=function(){
-  if(curPage==='cal'){ openEvent(null); return; }
+  if(curPage==='cal'){ if(calView==='todo') openTodo(null); else openEvent(null); return; }
   openSheet(null);
 };
 $('#sh-cancel').onclick=closeSheet;
@@ -7322,6 +7389,8 @@ var calYM  = ymOf(todayStr());
 var calSel = todayStr();
 
 function renderCal(){
+  drawCalMode();
+  if(calView === 'todo'){ renderTodo(); return; }
   renderSince();
   var y = +calYM.slice(0,4), mo = +calYM.slice(5,7);
   $('#c-label').textContent = ymLabel(calYM);
@@ -7334,6 +7403,9 @@ function renderCal(){
     sp.appendChild(ic); sp.appendChild(document.createTextNode(p[1]));
     leg.appendChild(sp);
   });
+  var tsp = el('span');
+  tsp.appendChild(el('i', 'hollow')); tsp.appendChild(document.createTextNode('할 일 마감'));
+  leg.appendChild(tsp);
 
   /* 요일 줄 */
   var head = $('#c-head'); head.innerHTML = '';
@@ -7397,6 +7469,16 @@ function renderCal(){
     colors.forEach(function(c){ if(!seen[c]){ seen[c] = 1; uniq.push(c); } });
     uniq.slice(0,3).forEach(function(c){
       var t = el('i', 'dot'); t.style.background = c; dots.appendChild(t);
+    });
+    /* 마감일이 있는 할 일은 속이 빈 점. 사람마다 한 개, 모두 합쳐 세 개까지. */
+    var ndot = Math.min(uniq.length, 3), tseen = {};
+    tdDueOn(ds).forEach(function(t){
+      var w = (t.who === 0 || t.who === 1) ? t.who : 2;
+      if(tseen[w] || ndot >= 3) return;
+      tseen[w] = 1; ndot++;
+      var h = el('i', 'dot hollow');
+      h.style.boxShadow = 'inset 0 0 0 1.5px var(--p' + w + ')';
+      dots.appendChild(h);
     });
     cell.appendChild(dots);
     (function(pick){ cell.onclick = function(){ calSel = pick; renderCal(); }; })(ds);
@@ -7480,7 +7562,11 @@ function drawCalDay(){
      일정 탭에서 돈 관련을 아예 빼기로 한 결정(*"아예 빼자 어짜피 내역달력에서 볼수잇잖아"*)에
      따라 목록도 없앤다. 돈은 **내역 탭 달력**에서 실제 금액으로 본다. */
 
-  if(!list.length && !holToday){
+  /* 그 날의 할 일(마감일이 그 날이거나 이어진 일정이 그 날인 것) */
+  var tdl = tdOnDay(calSel);
+  tdl.forEach(function(t){ b.appendChild(tdDayRow(t)); });
+
+  if(!list.length && !holToday && !tdl.length){
     b.appendChild(el('div', 'empty',
       '이 날은 아무것도 없습니다.<br>아래 ＋ 를 눌러 넣어보세요.'));
   }
@@ -7802,7 +7888,9 @@ $('#vs-del').onclick = function(){
 
 /* 통째로 백업 */
 $('#s-export').onclick=function(){
-  downloadFile('가계부백업_'+todayStr().replace(/-/g,'')+'.json', JSON.stringify(DB,null,1), 'application/json', false);
+  /* 할 일(따로 두는 것)도 같은 파일에 넣는다 */
+  downloadFile('가계부백업_'+todayStr().replace(/-/g,'')+'.json',
+    JSON.stringify(Object.assign({}, DB, { hq: HQ }),null,1), 'application/json', false);
   toast('백업 파일을 내려받았습니다');
 };
 $('#s-import').onclick=function(){ $('#s-file').click(); };
@@ -7815,6 +7903,9 @@ $('#s-file').onchange=function(){
       if(!d.tx) throw new Error('형식');
       if(!confirm('지금 데이터를 이 파일 내용으로 덮어씁니다. 계속할까요?')) return;
       DB=d; normalize();
+      /* 할 일은 덮지 않고 줄마다 합친다. 파일에 없으면(옛 백업) 지금 것을 그대로 둔다. */
+      if(DB.hq){ hqMerge(HQ, DB.hq); hqNorm(); hqSave(); }
+      delete DB.hq;
       /* 되돌리기는 「이 파일이 이제 진짜다」라는 뜻이다.
          분류·대상·이름·예산·목표는 낱개가 아니라 **묶음 시각**으로 맞춰지는데,
          그 시각을 지금으로 찍지 않으면 창고에 있던 옛 묶음이 더 최신으로 보여
@@ -7855,7 +7946,7 @@ function syncWhen(ts){
 function syncLabel(){
   if(!syncReady())  return { txt:'동기화 꺼짐',  bad:false, off:true };
   if(syncBusy)      return { txt:'동기화 중…',   bad:false };
-  if(syncCfg.err)   return { txt:'동기화 실패',  bad:true };
+  if(syncCfg.err || hqErr) return { txt:'동기화 실패',  bad:true };
   return { txt:'동기화 완료 · ' + syncWhen(syncCfg.last), bad:false };
 }
 /* 홈의 상태 줄과 설정의 카드를 같이 갱신한다. */
@@ -7879,6 +7970,7 @@ function drawSync(){
   var h = '창고 <b>' + syncCfg.owner + ' / ' + syncCfg.repo + '</b><br>'
         + '<b style="color:' + (st.bad ? 'var(--minus)' : 'inherit') + '">' + st.txt + '</b>';
   if(st.bad && syncCfg.err) h += '<br><span class="muted">' + String(syncCfg.err).replace(/\n/g,'<br>') + '</span>';
+  else if(st.bad && hqErr) h += '<br><span class="muted">할 일: ' + String(hqErr).replace(/\n/g,'<br>') + '</span>';
   $('#sy-state').innerHTML = h;
 }
 /* 예전 이름으로 부르는 곳이 있어도 같이 동작하게 둔다. */
@@ -7957,13 +8049,730 @@ $('#ts-cancel').onclick=closeTargetPick;
 $('#s-wipe').onclick=function(){
   if(!confirm('적어둔 내역과 자산이 전부 사라집니다. 정말 지울까요?')) return;
   if(!confirm('되돌릴 수 없습니다. 한 번 더 확인합니다.')) return;
-  DB=blankDB(); save(); applyTheme(); toast('모두 지웠습니다'); go('home');
+  DB=blankDB(); save(); HQ=hqBlank(); hqStore(); applyTheme(); toast('모두 지웠습니다'); go('home');
+};
+
+/* ============================================================================
+   14-2. 할 일
+   ----------------------------------------------------------------------------
+   가계부 살림(DB)과 **따로** 둔다. 폰 저장소의 다른 칸, 창고의 다른 파일(hq.json).
+   왜 따로인가: 옛 판 앱은 창고에 올릴 때 자기가 아는 항목만 골라 올린다(syncPayload).
+   같은 파일에 넣으면 옛 판을 연 폰이 할 일을 통째로 지워 버린다.
+   다른 파일이면 옛 판은 그 파일을 아예 건드리지 않는다.
+
+   합치는 방식: **줄마다** 최신이 이긴다(가계부 거래와 같다). 줄마다 id · updated · deleted.
+   묶음 통째로 합치면 남편이 하나를 체크하는 사이 아내가 다른 것을 고친 것이 사라진다.
+   🚨 이 판이 모르는 목록(다음 단계에서 생길 것)도 그대로 받아 그대로 올린다.
+      그래야 이 판을 연 폰이 새 판의 내용을 지우지 않는다.
+   ============================================================================ */
+var HQ_KEY = 'ourledger_hq_v1';
+var HQ_FILE = 'hq.json';
+var HQ = null;
+var hqBusy = false, hqAgain = false, hqT = null, hqShape = null, hqErr = '';
+
+function hqBlank(){ return { v:1, groups:[], todos:[], qs:[], notes:[] }; }
+function hqNorm(){
+  if(!HQ || typeof HQ !== 'object' || Array.isArray(HQ)) HQ = hqBlank();
+  ['groups','todos','qs','notes'].forEach(function(k){ if(!Array.isArray(HQ[k])) HQ[k] = []; });
+  if(!HQ.v) HQ.v = 1;
+}
+function hqLoad(){
+  try{ var raw = localStorage.getItem(HQ_KEY); HQ = raw ? JSON.parse(raw) : hqBlank(); }
+  catch(e){ HQ = hqBlank(); }
+  hqNorm();
+}
+/* 폰에만 적는다. 창고로는 hqOnSave 가 몰아서 올린다. */
+function hqStore(){
+  try{ localStorage.setItem(HQ_KEY, JSON.stringify(HQ)); return true; }
+  catch(e){
+    alert('저장하지 못했습니다.\n\n폰의 저장 공간이 가득 찼습니다.\n방금 적은 것은 아직 저장되지 않았습니다.');
+    return false;
+  }
+}
+function hqSave(){
+  if(!hqStore()) return false;
+  hqOnSave();
+  return true;
+}
+function hqLive(k){ return (HQ[k] || []).filter(function(r){ return r && !r.deleted; }); }
+function hqFind(k, id){
+  var l = HQ[k] || [], i;
+  for(i = 0; i < l.length; i++) if(l[i] && l[i].id === id) return l[i];
+  return null;
+}
+/* 한 줄을 넣거나 바꾼다. 고친 시각은 부르는 쪽이 찍는다. */
+function hqPut(k, row){
+  var l = HQ[k] || (HQ[k] = []), i;
+  for(i = 0; i < l.length; i++) if(l[i] && l[i].id === row.id){ l[i] = row; return; }
+  l.push(row);
+}
+function hqClone(o){ return JSON.parse(JSON.stringify(o)); }
+
+/* 남의 것(theirs)을 내 것(mine)에 합친다. 배열인 항목은 **이름을 몰라도** 다 합친다. */
+function hqMerge(mine, theirs){
+  var rep = { added:0, changed:0 };
+  if(!theirs || typeof theirs !== 'object') return rep;
+  Object.keys(theirs).forEach(function(k){
+    var tl = theirs[k];
+    if(!Array.isArray(tl)) return;
+    var ml = Array.isArray(mine[k]) ? mine[k] : (mine[k] = []);
+    var at = {}, i;
+    for(i = 0; i < ml.length; i++) if(ml[i] && ml[i].id) at[ml[i].id] = i;
+    tl.forEach(function(tr){
+      if(!tr || !tr.id) return;
+      var j = at[tr.id];
+      if(j === undefined){ at[tr.id] = ml.length; ml.push(tr); rep.added++; return; }
+      if((+tr.updated || 0) > (+ml[j].updated || 0)){ ml[j] = tr; rep.changed++; }
+    });
+  });
+  if((+theirs.v || 0) > (+mine.v || 0)) mine.v = +theirs.v;
+  return rep;
+}
+
+/* ── 창고(hq.json)와 주고받기. 가계부 맞추기와 같은 열쇠·같은 저장소를 쓴다. ── */
+function hqPull(){
+  return ghApi('/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/contents/'+HQ_FILE).then(function(r){
+    if(r.status === 404) return { fresh:true };
+    if(!r.ok) return { err: syncErrMsg(r) };
+    var j;
+    try{ j = JSON.parse(b64dec((r.body && r.body.content) || '')); }
+    catch(e){ return { err:'할 일 창고 내용을 읽지 못했습니다.' }; }
+    return { data:j, sha:r.body.sha };
+  });
+}
+function hqPush(sha){
+  var body = { message:'hq ' + todayStr(), content: b64enc(JSON.stringify(HQ)) };
+  if(sha) body.sha = sha;
+  return ghApi('/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/contents/'+HQ_FILE,
+               { method:'PUT', body:body });
+}
+function hqHasRows(){
+  return Object.keys(HQ).some(function(k){ return Array.isArray(HQ[k]) && HQ[k].length; });
+}
+function hqSyncNow(){
+  if(!syncReady()) return Promise.resolve({ off:true });
+  if(hqBusy){ hqAgain = true; return Promise.resolve({ skip:true }); }
+  hqBusy = true;
+  var tries = 0, got = false;
+  function round(){
+    tries++;
+    return hqPull().then(function(p){
+      if(p.err) return { err:p.err };
+      if(p.data){
+        var rep = hqMerge(HQ, p.data);
+        hqNorm();
+        if(rep.added || rep.changed){ got = true; hqStore(); }
+      }
+      var out = JSON.stringify(HQ);
+      /* 올릴 것이 창고와 똑같으면 올리지 않는다 — 맞출 때마다 커밋이 쌓이지 않게. */
+      if((p.data && JSON.stringify(p.data) === out) || (p.fresh && !hqHasRows())){
+        hqShape = out; return {};
+      }
+      return hqPush(p.sha).then(function(w){
+        if(w.status === 409 || w.status === 422){
+          if(tries < 4) return round();
+          return { err:'상대 폰이 계속 올리고 있습니다.\n조금 뒤에 다시 맞춰집니다.' };
+        }
+        if(!w.ok) return { err: syncErrMsg(w) };
+        hqShape = out;
+        return {};
+      });
+    });
+  }
+  function end(r){
+    hqBusy = false;
+    hqErr = (r && r.err) || '';
+    if(got) refreshAfterSync();
+    if(typeof drawSyncCard === 'function') drawSyncCard();
+    if(hqAgain){ hqAgain = false; hqSchedule(400); }
+    return r;
+  }
+  return round().then(end)['catch'](function(){
+    return end({ err:'인터넷에 닿지 못했습니다.\n다음에 저절로 다시 맞춥니다.' });
+  });
+}
+function hqSchedule(ms){
+  if(!syncReady()) return;
+  clearTimeout(hqT);
+  hqT = setTimeout(hqSyncNow, ms || 2500);
+}
+function hqOnSave(){
+  if(!syncReady()) return;
+  var cur = JSON.stringify(HQ);
+  if(hqShape === cur) return;
+  hqShape = cur;
+  hqSchedule();
+}
+
+/* ── 할 일 계산 ─────────────────────────────────────────────────── */
+var calView = 'cal';          /* 일정 탭 위 전환: 'cal' 일정 · 'todo' 할 일 */
+var tdOpenG = {};             /* 펼쳐 둔 묶음 */
+var tdShowDone = false;       /* 「끝낸 것 보기」를 눌렀나 */
+
+function tdGroups(){
+  return hqLive('groups').sort(function(a, b){
+    var x = (a.ym || '') + (a.ym2 || ''), y = (b.ym || '') + (b.ym2 || '');
+    if(x !== y) return x < y ? -1 : 1;
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
+}
+function tdGroup(id){ var g = id ? hqFind('groups', id) : null; return (g && !g.deleted) ? g : null; }
+function tdGroupEnd(g){ return g.ym2 || g.ym || ''; }
+function tdNowYM(){ return ymOf(todayStr()); }
+/* 지금 달이 들어 있는 묶음. 없으면 null. */
+function tdGroupOfYM(ym){
+  var gs = tdGroups(), i;
+  for(i = 0; i < gs.length; i++) if(gs[i].ym && gs[i].ym <= ym && ym <= tdGroupEnd(gs[i])) return gs[i];
+  return null;
+}
+function tdEvent(t){
+  if(!t.evId) return null;
+  var e = (DB.events || []).filter(function(x){ return x.id === t.evId && !x.deleted; })[0];
+  return e || null;
+}
+/* 할 일의 날짜: 마감일이 먼저, 없으면 이어진 일정의 날짜. */
+function tdDate(t){
+  if(t.due) return t.due;
+  var e = tdEvent(t);
+  return e ? (e.date || '') : '';
+}
+/* 밀린 것: 묶음의 달이 지났거나 마감일이 지났는데 아직 안 끝낸 것. */
+function tdLate(t){
+  if(t.done) return false;
+  var g = tdGroup(t.gid);
+  if(g && tdGroupEnd(g) && tdGroupEnd(g) < tdNowYM()) return true;
+  return !!(t.due && t.due < todayStr());
+}
+/* 「이번 달」 칸에 들어가는 것: 밀린 것 + 이번 달 묶음 + 이번 달에 날짜가 있는 것 + 묶음이 없는 것 */
+function tdIsNow(t){
+  if(t.done) return false;
+  if(tdLate(t)) return true;
+  var g = tdGroup(t.gid), cur = tdNowYM();
+  if(!g) return true;
+  if(g.ym && g.ym <= cur && cur <= tdGroupEnd(g)) return true;
+  var d = tdDate(t);
+  return !!(d && ymOf(d) === cur);
+}
+function tdQs(tid){ return hqLive('qs').filter(function(q){ return q.todoId === tid; }); }
+function tdWaiting(t){
+  return tdQs(t.id).some(function(q){ return !String(q.answer || '').trim(); });
+}
+function tdSort(list){
+  return list.slice().sort(function(a, b){
+    if(tdLate(a) !== tdLate(b)) return tdLate(a) ? -1 : 1;
+    var x = tdDate(a) || '9999', y = tdDate(b) || '9999';
+    if(x !== y) return x < y ? -1 : 1;
+    return (+a.ord || 0) - (+b.ord || 0);
+  });
+}
+function tdNowList(){ return tdSort(hqLive('todos').filter(tdIsNow)); }
+function tdMD(ds){ var p = ds.split('-'); return Number(p[1]) + '/' + Number(p[2]); }
+
+/* ── 홈: 첫 카드 맨 아래 알림 줄 바로 밑에 한 줄 ── */
+function drawHqAlert(isNow){
+  var ln = $('#h-hq-alert'), al = $('#h-todo-alert');
+  if(!ln) return;
+  al.style.marginBottom = ''; al.style.borderRadius = '';
+  ln.style.marginTop = '';
+  var now = isNow ? tdNowList() : [];
+  if(!now.length){ ln.style.display = 'none'; return; }
+  var late = now.filter(tdLate).length;
+  ln.style.display = '';
+  ln.className = 'todo-alert ' + (late ? 'warn' : 'calm');
+  ln.innerHTML = '<span>📝</span><span class="grow">'
+    + (late ? ('할 일 ' + late + '개 밀림 · 남은 ' + now.length + '개')
+            : ('이번 달 할 일 ' + now.length + '개 남음'))
+    + '</span><span>›</span>';
+  /* 위에 납부 알림 줄이 있으면 두 줄이 한 덩어리로 붙게 한다 */
+  if(al.style.display !== 'none'){
+    al.style.marginBottom = '0'; al.style.borderRadius = '0';
+    ln.style.marginTop = '0';
+  }
+  ln.onclick = function(){ calView = 'todo'; go('cal'); };
+}
+
+/* ── 일정 탭 위 「일정 | 할 일」 ── */
+function drawCalMode(){
+  var todo = (calView === 'todo');
+  $$('#c-mode button').forEach(function(b){ b.classList.toggle('on', b.dataset.m === calView); });
+  $('#c-calwrap').style.display = todo ? 'none' : '';
+  $('#c-todo').style.display = todo ? '' : 'none';
+}
+$$('#c-mode button').forEach(function(b){
+  b.onclick = function(){
+    if(calView === b.dataset.m) return;
+    calView = b.dataset.m;
+    window.scrollTo(0, 0);
+    renderCal();
+  };
+});
+
+/* 할 일 한 줄. 동그라미를 누르면 바로 끝냄/되돌림, 나머지를 누르면 열린다. */
+function tdRow(t){
+  var b = el('button', 'tdrow' + (t.done ? ' done' : ''));
+  var chk = el('span', 'tdchk', t.done ? '✓' : '');
+  var nm = el('span', 'tdnm'); nm.textContent = t.title || '(내용 없음)';
+  b.appendChild(chk); b.appendChild(nm);
+  if(!t.done){
+    if(tdLate(t)) b.appendChild(el('span', 'tdtag', '밀림'));
+    if(t.who === 0 || t.who === 1){
+      var w = el('span', 'tdwhen'); w.textContent = DB.people[t.who] || '';
+      w.style.color = 'var(--p' + t.who + ')';
+      b.appendChild(w);
+    }
+    var d = tdDate(t);
+    if(d) b.appendChild(el('span', 'tdwhen num', tdMD(d) + (t.due ? '까지' : '')));
+    if(tdWaiting(t)) b.appendChild(el('span', 'tdtag', '답 기다림'));
+  }
+  b.onclick = function(ev){
+    if(ev.target.closest('.tdchk')){ tdToggle(t, chk, b); return; }
+    openTodo(t);
+  };
+  return b;
+}
+function tdToggle(t, chk, row){
+  var cur = hqFind('todos', t.id);
+  if(!cur) return;
+  cur.done = !cur.done;
+  cur.doneAt = cur.done ? todayStr() : '';
+  cur.updated = Date.now();
+  if(!hqSave()) return;
+  row.classList.toggle('done', cur.done);
+  chk.textContent = cur.done ? '✓' : '';
+  toast(cur.done ? '끝냈습니다' : '되돌렸습니다');
+  /* 체크가 눈에 보인 뒤에 목록에서 뺀다 */
+  setTimeout(function(){ if(curPage === 'cal') renderCal(); }, 380);
+}
+
+function renderTodo(){
+  var w = $('#c-todo'); w.innerHTML = '';
+  var all = hqLive('todos');
+  var now = tdNowList(), nowIds = {};
+  now.forEach(function(t){ nowIds[t.id] = 1; });
+
+  /* 이번 달 — 밀린 것까지 펼쳐서 */
+  var c = el('div', 'card tdcard');
+  c.appendChild(el('h2', null, Number(tdNowYM().slice(5)) + '월 · 남은 ' + now.length + '개'));
+  var box = el('div', 'tdlist');
+  now.forEach(function(t){ box.appendChild(tdRow(t)); });
+  c.appendChild(box);
+  if(!now.length){
+    var em = el('div', 'tiny muted', all.length ? '이번 달에 남은 할 일이 없습니다.'
+                                               : '아직 할 일이 없습니다.<br>아래 ＋ 를 눌러 넣어 보세요.');
+    em.style.cssText = 'padding:4px 2px 14px;line-height:1.6';
+    c.appendChild(em);
+  }
+  w.appendChild(c);
+
+  /* 다른 묶음 — 한 줄씩 접어 둔다 */
+  var rows = [];
+  tdGroups().forEach(function(g){
+    var list = tdSort(all.filter(function(t){ return !t.done && t.gid === g.id && !nowIds[t.id]; }));
+    if(list.length) rows.push({ g:g, list:list });
+  });
+  if(rows.length){
+    var c2 = el('div', 'card tdgroups');
+    rows.forEach(function(x){
+      var op = !!tdOpenG[x.g.id];
+      var r = el('button', 'tdgrp');
+      var nm = el('span', 'grow');
+      var b1 = el('b'); b1.textContent = x.g.title || '(이름 없음)';
+      nm.appendChild(b1);
+      nm.appendChild(el('span', 'muted', ' · ' + x.list.length + '개'));
+      r.appendChild(nm);
+      r.appendChild(el('span', 'muted', op ? '⌃' : '⌄'));
+      r.onclick = function(){ tdOpenG[x.g.id] = !op; renderTodo(); };
+      c2.appendChild(r);
+      if(op){
+        var lb = el('div', 'tdlist tdsub');
+        x.list.forEach(function(t){ lb.appendChild(tdRow(t)); });
+        var ge = el('button', 'tdlink', '묶음 고치기 ›');
+        ge.style.margin = '4px 0 12px 2px';
+        ge.onclick = function(){ openGroup(x.g, null); };
+        lb.appendChild(ge);
+        c2.appendChild(lb);
+      }
+    });
+    w.appendChild(c2);
+  }
+
+  /* 끝낸 것 — 맨 아래 단추로만 */
+  var done = all.filter(function(t){ return t.done; }).sort(function(a, b){
+    return (+b.updated || 0) - (+a.updated || 0);
+  });
+  if(done.length){
+    var db = el('button', 'btn ghost', (tdShowDone ? '끝낸 것 접기 ⌃' : ('끝낸 것 보기 · ' + done.length + '개')));
+    db.style.cssText = 'margin:0 0 12px;padding:12px;font-size:14.5px';
+    db.onclick = function(){ tdShowDone = !tdShowDone; renderTodo(); };
+    w.appendChild(db);
+    if(tdShowDone){
+      var c3 = el('div', 'card tdcard');
+      var lb2 = el('div', 'tdlist');
+      done.forEach(function(t){ lb2.appendChild(tdRow(t)); });
+      c3.appendChild(lb2);
+      w.appendChild(c3);
+    }
+  }
+}
+
+/* 달력 칸에 찍을 「마감일이 있는 할 일」. 이어진 일정은 그 일정 점이 이미 있으므로 뺀다. */
+function tdDueOn(ds){
+  return hqLive('todos').filter(function(t){ return !t.done && t.due === ds; });
+}
+/* 그 날 목록에 붙일 할 일: 마감일이 그 날이거나, 이어진 일정이 그 날인 것. */
+function tdOnDay(ds){
+  return tdSort(hqLive('todos').filter(function(t){
+    if(t.due) return t.due === ds;
+    var e = tdEvent(t);
+    return !!(e && e.date === ds);
+  }));
+}
+function tdDayRow(t){
+  var row = el('button', 'ev-row' + (t.done ? ' tddone' : ''));
+  var chk = el('span', 'tdchk', t.done ? '✓' : '');
+  row.appendChild(chk);
+  var bx = el('div'); bx.style.cssText = 'flex:1;min-width:0';
+  var nm = el('div', 'nm'); nm.textContent = t.title || '(내용 없음)';
+  bx.appendChild(nm);
+  var sub = ['할 일', t.due ? '마감일' : '이어진 일정',
+             t.who === 2 ? '공동' : (DB.people[t.who] || '')];
+  if(tdWaiting(t)) sub.push('답 기다림');
+  bx.appendChild(el('div', 'tiny muted', sub.join(' · ')));
+  row.appendChild(bx);
+  row.onclick = function(ev){
+    if(ev.target.closest('.tdchk')){ tdToggle(t, chk, row); return; }
+    openTodo(t);
+  };
+  return row;
+}
+
+/* ── 할 일 하나 열기 ───────────────────────────────────────────── */
+var tdraft = null, tdOrig = null, tdQd = null, tdQo = null, tdEditId = null, tdMore = false;
+
+function openTodo(t){
+  if(t){
+    tdEditId = t.id;
+    tdOrig = hqClone(hqFind('todos', t.id) || t);
+    tdraft = hqClone(tdOrig);
+    tdQo = tdQs(t.id).map(hqClone);
+    $('#td-title').textContent = '할 일 고치기';
+    $('#td-del').style.display = '';
+  }else{
+    tdEditId = null; tdOrig = null; tdQo = [];
+    var g = tdGroupOfYM(tdNowYM());
+    tdraft = { id:'', title:'', gid: g ? g.id : '', who:2, done:false, doneAt:'',
+               due:'', evId:'', memo:'', ord: Date.now() };
+    $('#td-title').textContent = '할 일 추가';
+    $('#td-del').style.display = 'none';
+  }
+  tdQd = tdQo.map(hqClone);
+  tdMore = false;
+  drawTodo();
+  $('#todosheet').style.display = 'flex';
+  $('#td-body').scrollTop = 0;
+}
+function tdMoreLabel(){
+  var parts = [];
+  if(tdraft.due) parts.push('마감일');
+  if(tdraft.evId) parts.push('일정');
+  if(String(tdraft.memo || '').trim()) parts.push('메모');
+  var nq = tdQd.filter(function(q){ return !q._del; }).length;
+  if(nq) parts.push('물어볼 것 ' + nq + '개');
+  return '더 적기' + (parts.length ? ' · ' + parts.join(' · ') : '') + ' ⌄';
+}
+function drawTodo(){
+  var b = $('#td-body'); b.innerHTML = '';
+  var d = tdraft;
+
+  b.appendChild(fldLabel('할 일'));
+  var ti = el('input');
+  ti.value = d.title || '';
+  ti.placeholder = '예: 서류 떼기';
+  ti.maxLength = 80;
+  ti.oninput = function(){ d.title = ti.value; };
+  b.appendChild(ti);
+  b.appendChild(el('div', 'fld'));
+
+  b.appendChild(fldLabel('누구 일인가요'));
+  var ch = el('div', 'chips');
+  DB.people.forEach(function(nm, i){
+    var btn = el('button', (d.who === i ? 'on ' : '') + 'p' + i);
+    btn.textContent = nm;
+    btn.onclick = function(){ d.who = i; drawTodo(); };
+    ch.appendChild(btn);
+  });
+  var both = el('button', d.who === 2 ? 'on' : '', '공동');
+  both.onclick = function(){ d.who = 2; drawTodo(); };
+  ch.appendChild(both);
+  b.appendChild(ch);
+  b.appendChild(el('div', 'fld'));
+
+  b.appendChild(evCheck('끝냈어요', !!d.done, function(v){ d.done = v; drawTodo(); }));
+  b.appendChild(el('div', 'fld'));
+
+  var mb = el('button', 'btn ghost', tdMore ? '접기 ⌃' : tdMoreLabel());
+  mb.style.cssText = 'margin:0;padding:12px;font-size:15px';
+  mb.onclick = function(){ tdMore = !tdMore; drawTodo(); };
+  b.appendChild(mb);
+  if(!tdMore) return;
+  b.appendChild(el('div', 'fld'));
+
+  /* 묶음 · 마감일 */
+  var r2 = el('div', 'row2'), c1 = el('div'), c2 = el('div');
+  c1.appendChild(fldLabel('묶음'));
+  var sel = el('select');
+  var o0 = el('option', null, '묶음 없음'); o0.value = ''; sel.appendChild(o0);
+  tdGroups().forEach(function(g){
+    var o = el('option'); o.value = g.id; o.textContent = g.title || '(이름 없음)';
+    if(g.id === d.gid) o.selected = true;
+    sel.appendChild(o);
+  });
+  var oN = el('option', null, '＋ 새 묶음…'); oN.value = '__new'; sel.appendChild(oN);
+  if(tdGroup(d.gid)){ var oE = el('option', null, '이 묶음 고치기…'); oE.value = '__edit'; sel.appendChild(oE); }
+  sel.onchange = function(){
+    if(sel.value === '__new'){ openGroup(null, function(id){ d.gid = id; drawTodo(); }); drawTodo(); return; }
+    if(sel.value === '__edit'){ openGroup(tdGroup(d.gid), function(){ drawTodo(); }); drawTodo(); return; }
+    d.gid = sel.value;
+  };
+  c1.appendChild(sel);
+  c2.appendChild(fldLabel('마감일'));
+  var di = el('input'); di.type = 'date'; di.value = d.due || '';
+  di.onchange = function(){ d.due = di.value || ''; drawTodo(); };
+  c2.appendChild(di);
+  r2.appendChild(c1); r2.appendChild(c2);
+  b.appendChild(r2);
+  if(d.due){
+    var dl = el('button', 'tdlink', '마감일 지우기');
+    dl.style.cssText = 'margin:8px 0 0 auto;display:block';
+    dl.onclick = function(){ d.due = ''; drawTodo(); };
+    b.appendChild(dl);
+  }
+  b.appendChild(el('div', 'fld'));
+
+  /* 이어진 일정 — 날짜가 있는 일정 중 최근·앞으로 것 */
+  b.appendChild(fldLabel('이어진 일정'));
+  var es = el('select');
+  var e0 = el('option', null, '없음'); e0.value = ''; es.appendChild(e0);
+  var from = (function(){ var t = new Date(); t.setDate(t.getDate() - 30);
+    return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); })();
+  liveEvents().filter(function(e){
+    return !e.yearly && e.date && (e.date >= from || e.id === d.evId);
+  }).sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); })
+    .forEach(function(e){
+      var o = el('option'); o.value = e.id;
+      o.textContent = tdMD(e.date) + ' ' + (e.title || '(이름 없음)');
+      if(e.id === d.evId) o.selected = true;
+      es.appendChild(o);
+    });
+  es.onchange = function(){ d.evId = es.value; };
+  b.appendChild(es);
+  b.appendChild(el('div', 'fld'));
+
+  b.appendChild(fldLabel('메모 (안 적어도 됩니다)'));
+  var mi = el('textarea');
+  mi.rows = 2; mi.maxLength = 300;
+  mi.value = d.memo || '';
+  mi.placeholder = '예: 담당자 이름, 전화한 날';
+  mi.style.resize = 'none';
+  mi.oninput = function(){ d.memo = mi.value; };
+  b.appendChild(mi);
+  b.appendChild(el('div', 'fld'));
+
+  /* 물어볼 것 */
+  b.appendChild(fldLabel('물어볼 것'));
+  tdQd.forEach(function(q){ if(!q._del) b.appendChild(tdQCard(q)); });
+  var add = el('button', 'btn ghost', '＋ 물어볼 것 더하기');
+  add.style.cssText = 'margin:0;padding:12px;font-size:15px';
+  add.onclick = function(){
+    tdQd.push({ id:uid(), todoId:'', title:'', assume:'', where:'', answer:'', _edit:true });
+    drawTodo();
+  };
+  b.appendChild(add);
+}
+function tdQCard(q){
+  var bx = el('div', 'tdq');
+  function inp(label, key, ph){
+    bx.appendChild(el('div', 'tdqlbl', label));
+    var i = el('input'); i.value = q[key] || ''; i.placeholder = ph || ''; i.maxLength = 120;
+    i.oninput = function(){ q[key] = i.value; };
+    bx.appendChild(i);
+  }
+  if(q._edit){
+    inp('무엇을 물어보나요', 'title', '예: 처리 기간');
+    inp('지금 가정', 'assume', '모르면 비워 두세요');
+    inp('물어볼 곳', 'where', '예: 담당 창구');
+    inp('확정값', 'answer', '답을 받으면 적어 주세요');
+    var ok = el('button', 'tdlink', '다 적었어요');
+    ok.style.marginTop = '12px';
+    ok.onclick = function(){ q._edit = false; drawTodo(); };
+    bx.appendChild(ok);
+    return bx;
+  }
+  var top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:6px';
+  var tt = el('b'); tt.style.cssText = 'flex:1;font-size:16px'; tt.textContent = q.title || '(내용 없음)';
+  top.appendChild(tt);
+  var ans = String(q.answer || '').trim();
+  var st = el('span', ans ? 'tdtag ok' : 'tdtag', ans ? '답 받음' : '답 기다림');
+  top.appendChild(st);
+  bx.appendChild(top);
+  [['지금 가정', 'assume'], ['물어볼 곳', 'where']].forEach(function(p){
+    if(!String(q[p[1]] || '').trim()) return;
+    var kv = el('div', 'kv');
+    kv.appendChild(el('span', null, p[0]));
+    var v = el('b'); v.textContent = q[p[1]]; v.style.textAlign = 'right';
+    kv.appendChild(v);
+    bx.appendChild(kv);
+  });
+  bx.appendChild(el('div', 'tdqlbl', '확정값'));
+  var ai = el('input'); ai.value = q.answer || ''; ai.placeholder = '답을 받으면 적어 주세요'; ai.maxLength = 120;
+  ai.oninput = function(){
+    q.answer = ai.value;
+    var a = !!ai.value.trim();
+    st.className = a ? 'tdtag ok' : 'tdtag';
+    st.textContent = a ? '답 받음' : '답 기다림';
+  };
+  bx.appendChild(ai);
+  var acts = el('div'); acts.style.cssText = 'display:flex;gap:16px;margin-top:10px;padding-left:2px';
+  var eb = el('button', 'tdlink', '고치기');
+  eb.onclick = function(){ q._edit = true; drawTodo(); };
+  var xb = el('button', 'tdlink dan', '지우기');
+  xb.onclick = function(){ if(!confirm('이 물어볼 것을 지울까요?')) return; q._del = true; drawTodo(); };
+  acts.appendChild(eb); acts.appendChild(xb);
+  bx.appendChild(acts);
+  return bx;
+}
+/* 고친 칸이 있는지. 바뀌지 않은 줄은 시각을 새로 찍지 않는다 —
+   그래야 상대 폰이 그사이 고친 것을 이 폰이 덮지 않는다. */
+var TD_KEYS = ['title','gid','who','done','due','evId','memo'];
+var TQ_KEYS = ['title','assume','where','answer'];
+function tdSame(a, b, keys){
+  if(!a || !b) return false;
+  return keys.every(function(k){ return String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]); });
+}
+$('#td-cancel').onclick = function(){ $('#todosheet').style.display = 'none'; };
+$('#td-save').onclick = function(){
+  var d = tdraft;
+  d.title = String(d.title || '').trim();
+  d.memo = String(d.memo || '').trim();
+  if(!d.title){ toast('할 일을 적어주세요'); return; }
+  if(d.gid && !tdGroup(d.gid)) d.gid = '';
+  var now = Date.now();
+  if(!d.id) d.id = uid();
+  if(!tdSame(d, tdOrig, TD_KEYS)){
+    if(d.done && !(tdOrig && tdOrig.done)) d.doneAt = todayStr();
+    if(!d.done) d.doneAt = '';
+    d.updated = now; d.deleted = false;
+    hqPut('todos', hqClone(d));
+  }
+  tdQd.forEach(function(q){
+    var o = null;
+    tdQo.forEach(function(x){ if(x.id === q.id) o = x; });
+    var row = { id:q.id, todoId:d.id };
+    TQ_KEYS.forEach(function(k){ row[k] = String(q[k] || '').trim(); });
+    if(q._del){
+      if(o){ row.deleted = true; row.updated = now; hqPut('qs', row); }
+      return;
+    }
+    if(!o && !TQ_KEYS.some(function(k){ return row[k]; })) return;   /* 빈 채로 둔 새 칸 */
+    if(o && tdSame(row, o, TQ_KEYS)) return;
+    row.deleted = false; row.updated = now;
+    hqPut('qs', row);
+  });
+  if(!hqSave()) return;
+  $('#todosheet').style.display = 'none';
+  toast('저장했습니다');
+  if(curPage === 'cal') renderCal();
+};
+$('#td-del').onclick = function(){
+  if(!tdEditId) return;
+  if(!confirm('이 할 일을 지울까요?')) return;
+  var now = Date.now(), t = hqFind('todos', tdEditId);
+  if(t){ t.deleted = true; t.updated = now; }
+  tdQs(tdEditId).forEach(function(q){ q.deleted = true; q.updated = now; });
+  if(!hqSave()) return;
+  $('#todosheet').style.display = 'none';
+  toast('지웠습니다');
+  if(curPage === 'cal') renderCal();
+};
+
+/* ── 묶음 넣고 고치기 ──────────────────────────────────────────── */
+var tgdraft = null, tgOrig = null, tgDone = null;
+function openGroup(g, onDone){
+  tgDone = onDone || null;
+  if(g){
+    tgOrig = hqClone(g); tgdraft = hqClone(g);
+    $('#tg-title').textContent = '묶음 고치기';
+    $('#tg-del').style.display = '';
+  }else{
+    tgOrig = null;
+    tgdraft = { id:'', title:'', ym: tdNowYM(), ym2:'' };
+    $('#tg-title').textContent = '새 묶음';
+    $('#tg-del').style.display = 'none';
+  }
+  drawGroup();
+  $('#tgrpsheet').style.display = 'flex';
+}
+function drawGroup(){
+  var b = $('#tg-body'); b.innerHTML = '';
+  var d = tgdraft;
+  b.appendChild(fldLabel('이름'));
+  var ti = el('input'); ti.value = d.title || ''; ti.maxLength = 40;
+  ti.placeholder = '예: ' + ymLabel(tdNowYM());
+  ti.oninput = function(){ d.title = ti.value; };
+  b.appendChild(ti);
+  b.appendChild(el('div', 'fld'));
+  var r = el('div', 'row2'), c1 = el('div'), c2 = el('div');
+  c1.appendChild(fldLabel('시작 달'));
+  var m1 = el('input'); m1.type = 'month'; m1.value = d.ym || '';
+  m1.onchange = function(){ d.ym = m1.value; };
+  c1.appendChild(m1);
+  c2.appendChild(fldLabel('끝 달 (안 적어도 됩니다)'));
+  var m2 = el('input'); m2.type = 'month'; m2.value = d.ym2 || '';
+  m2.onchange = function(){ d.ym2 = m2.value; };
+  c2.appendChild(m2);
+  r.appendChild(c1); r.appendChild(c2);
+  b.appendChild(r);
+  var nt = el('div', 'tiny muted',
+    '이 달 동안 이 묶음의 할 일이 「이번 달」에 펼쳐집니다.<br>끝 달이 지나도 못 끝낸 것은 「밀림」으로 남습니다.');
+  nt.style.cssText = 'margin:10px 2px 0;line-height:1.6';
+  b.appendChild(nt);
+}
+$('#tg-cancel').onclick = function(){ $('#tgrpsheet').style.display = 'none'; };
+$('#tg-save').onclick = function(){
+  var d = tgdraft;
+  d.title = String(d.title || '').trim();
+  if(!d.ym){ toast('시작 달을 골라주세요'); return; }
+  if(!d.title) d.title = ymLabel(d.ym);
+  if(d.ym2 && d.ym2 <= d.ym) d.ym2 = '';
+  if(!d.id) d.id = uid();
+  if(!tdSame(d, tgOrig, ['title','ym','ym2'])){
+    d.updated = Date.now(); d.deleted = false;
+    hqPut('groups', hqClone(d));
+    if(!hqSave()) return;
+  }
+  $('#tgrpsheet').style.display = 'none';
+  if(tgDone) tgDone(d.id);
+  if(curPage === 'cal') renderCal();
+};
+$('#tg-del').onclick = function(){
+  var d = tgdraft;
+  var n = hqLive('todos').filter(function(t){ return t.gid === d.id && !t.done; }).length;
+  if(n){ alert('이 묶음에 아직 할 일이 ' + n + '개 있습니다.\n다른 묶음으로 옮긴 뒤 지울 수 있습니다.'); return; }
+  if(!confirm('이 묶음을 지울까요?')) return;
+  var g = hqFind('groups', d.id);
+  if(g){ g.deleted = true; g.updated = Date.now(); }
+  if(!hqSave()) return;
+  $('#tgrpsheet').style.display = 'none';
+  if(tdraft && tdraft.gid === d.id) tdraft.gid = '';
+  if(tgDone) tgDone('');
+  if(curPage === 'cal') renderCal();
 };
 
 /* ============================================================================
    15. 시작
    ============================================================================ */
 load();
+hqLoad();
 newLoad();
 applyTheme();
 runRules();
