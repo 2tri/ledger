@@ -273,14 +273,8 @@ select{appearance:none;-webkit-appearance:none;
   border-top:1px solid var(--line2);font-size:15px;line-height:1.55;letter-spacing:-.3px;color:var(--txt)}
 .tdsub>.ntrow:first-child{border-top:none}
 .ntrow .b{flex:none;color:var(--sub)}
-/* 우리집 탭 — 서류 */
-.dfst.late{color:#fff;background:var(--minus)}
+/* 할 일에 딸린 서류 — 챙긴 것은 초록 동그라미(줄 긋기는 안 한다) */
 .tdrow.dcok .tdchk{border-color:var(--plus);background:var(--plus)}
-.dcgrp{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:13px 0 11px;
-  border-top:1px solid var(--line2);font-size:15px;font-weight:700;letter-spacing:-.3px;color:var(--txt)}
-.dcgrp .grow{flex:1;min-width:0}
-.dcgrp .muted{font-weight:600;font-size:14px}
-.dcdone{font-size:13.5px;font-weight:700;color:var(--plus)}
 .cal .dot.hollow{background:transparent}
 .leg i.hollow{background:transparent;box-shadow:inset 0 0 0 1.5px var(--sub)}
 /* 다른 폰에서 새로 적은 내역 알림 줄 — 카드 밖, 독립된 둥근 줄(카드 바닥에 붙는 todo-alert와 다른 모양) */
@@ -1252,11 +1246,11 @@ select{appearance:none;-webkit-appearance:none;
     <button class="btn pri" id="nt-save" style="margin:0">저장</button>
   </div>
 </div>
-<!-- 서류 적기 — 할 일 시트(65) 위에서도 열린다 -->
+<!-- 서류 더하기 — 할 일 시트(65) 위에서 열린다 -->
 <div id="dcsheet" style="position:fixed;inset:0;z-index:70;background:var(--bg);display:none;flex-direction:column">
   <div class="sh-head">
     <button id="dc-cancel">취소</button>
-    <div class="ttl" id="dc-title">서류 적기</div>
+    <div class="ttl" id="dc-title">서류 더하기</div>
     <button id="dc-del" class="del" style="display:none">삭제</button>
   </div>
   <div class="sh-body" id="dc-body"></div>
@@ -8404,6 +8398,7 @@ function tdRow(t){
     var d = tdDate(t);
     if(d) b.appendChild(el('span', 'tdwhen num', tdMD(d) + (t.due ? '까지' : '')));
     if(tdWaiting(t)) b.appendChild(el('span', 'tdtag', '답 기다림'));
+    var dct = dcTag(t.id); if(dct) b.appendChild(dct);
   }
   b.onclick = function(ev){
     if(ev.target.closest('.tdchk')){ tdToggle(t, chk, b); return; }
@@ -8854,7 +8849,7 @@ $('#tg-del').onclick = function(){
 /* ============================================================================
    14-3. 우리집 — 하자 목록 · 잊으면 안 되는 것
    ----------------------------------------------------------------------------
-   하단 탭 「우리집」. 집에 딸린 일을 모은다(서류는 14-4. 가전 보증기간·아기는 다음 단계에서 더한다).
+   하단 탭 「우리집」. 집에 딸린 일을 모은다(서류·가전 보증기간·아기는 다음 단계에서 더한다).
 
    하자 목록: 사전점검 때 손에 들고 바로 적는 용도다.
      · 공간을 고르고 무엇이 문제인지 한 줄 → 저장. 「저장하고 하나 더」는 공간을 그대로 둔다.
@@ -8982,9 +8977,6 @@ function renderHouse(){
       w.appendChild(c3);
     }
   }
-
-  /* ── 서류 ── */
-  dcCard(w);
 
   /* ── 잊으면 안 되는 것 — 접어 둔다 ── */
   var notes = hqLive('notes').sort(function(a, b){ return (+a.ord || 0) - (+b.ord || 0); });
@@ -9215,96 +9207,38 @@ $('#nt-del').onclick = function(){
 };
 
 /* ============================================================================
-   14-4. 우리집 — 서류
+   14-4. 할 일에 딸린 서류 — 「이 일을 하려면 무엇을 챙겨야 하나」 체크리스트
    ----------------------------------------------------------------------------
-   「있는지와 어디 있는지」만 적는다. 서류 파일이나 주민번호·계좌번호 같은 값은 담지 않는다.
-
-     · 「어디에 쓰나」(용도)별로 묶는다. 묶음은 접고 편다. 펼치면 그 용도에 필요한 서류가
-       준비된 것까지 다 보인다(체크리스트처럼). 처음에는 급한 묶음 하나만 펼친다.
-     · 왼쪽 동그라미 = 준비됨. 유효기간이 있는 서류를 준비됨으로 바꾸면 발급일을 묻는다.
-     · 유효기간: 발급일 + N개월 − 1일까지로 본다(넉넉하게 보지 않고 하루 이르게 본다).
-       7일 안으로 남으면 「D-n」, 지나면 「기한 지남」으로 목록 위에 다시 올린다.
-     · 할 일에 이을 수 있다. 할 일 시트의 「더 적기」 안에 그 할 일의 서류가 보인다.
+   서류를 따로 모아 두는 화면은 두지 않는다(사용자 결정): 증명서는 그때 모바일로 떼고,
+   여권·면허 갱신은 다른 앱이 알려 준다. 남는 쓸모는 할 일마다 챙길 것 목록 하나다.
+     · 할 일 시트 「더 적기」 안 「필요한 서류」 — 이름 · 챙겼어요 · 메모만.
+     · 할 일 목록 줄에 「서류 2/6」(챙긴 것/전체) — 다 챙기면 안 보인다.
+     · 사진·파일·번호는 담지 않는다(창고가 GitHub 이고 두 폰에 복사되기 때문).
 
    저장: hq.json 의 docs 목록. 줄마다 id · updated · deleted (할 일과 같은 방식).
+   예전 판이 적은 칸(use · issued · valid · place)은 지우지 않고 그대로 둔다 — 화면에서만 뺐다.
    ============================================================================ */
-var DC_KEYS = ['title', 'use', 'ready', 'issued', 'valid', 'place', 'memo', 'todoId'];
-var DC_VALID = [0, 1, 3, 6];          /* 유효기간 고르기 — 개월 */
-var dcOpenG = {};                     /* 펼친 묶음 — 이름: true/false (안 누른 묶음은 저절로 정한다) */
-var dcLastUse = '';                   /* 방금 적은 용도 — 다음 서류를 적을 때 그대로 고른다 */
+var DC_KEYS = ['title', 'ready', 'memo', 'todoId'];
 
-function dcDate(ds){ var p = String(ds).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
-function dcStr(d){ return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
-/* 쓸 수 있는 마지막 날 — 발급일 + N개월 − 1일. 달 끝을 넘으면 그 달 마지막 날로 자른다. */
-function dcUntil(d){
-  var n = +d.valid || 0;
-  if(!n || !d.issued) return '';
-  var s = dcDate(d.issued), y = s.getFullYear(), m = s.getMonth() + n, day = s.getDate();
-  var last = new Date(y, m + 1, 0, 12).getDate();
-  var e = new Date(y, m, Math.min(day, last), 12);
-  e.setDate(e.getDate() - 1);
-  return dcStr(e);
+function dcOfTodo(id){
+  return hqLive('docs').filter(function(d){ return d.todoId === id; })
+    .sort(function(a, b){ return (+a.ord || 0) - (+b.ord || 0); });
 }
-function dcLeft(d){
-  var u = dcUntil(d);
-  if(!u) return null;
-  return Math.round((dcDate(u) - dcDate(todayStr())) / 86400000);
-}
-/* todo = 아직 / late = 준비했지만 기한 지남 / soon = 7일 안에 기한 / ok = 됐음 */
-function dcState(d){
-  if(!d.ready) return 'todo';
-  var l = dcLeft(d);
-  if(l === null) return 'ok';
-  if(l < 0) return 'late';
-  if(l <= 7) return 'soon';
-  return 'ok';
-}
-function dcNeeds(d){ return dcState(d) !== 'ok'; }
-function dcUse(d){ return String(d.use || '').trim() || '그 밖에'; }
-function dcOfTodo(id){ return hqLive('docs').filter(function(d){ return d.todoId === id; }); }
-function dcTodo(id){
-  if(!id) return null;
-  var t = hqFind('todos', id);
-  return (t && !t.deleted) ? t : null;
-}
-
-/* 용도 묶음 — 먼저 적은 순서 */
-function dcGroups(){
-  var list = hqLive('docs').slice().sort(function(a, b){ return (+a.ord || 0) - (+b.ord || 0); });
-  var out = [], by = {};
-  list.forEach(function(d){
-    var u = dcUse(d);
-    if(!by[u]){ by[u] = { name:u, docs:[] }; out.push(by[u]); }
-    by[u].docs.push(d);
-  });
-  out.forEach(function(g){
-    /* 남은 것(급한 것 먼저) → 된 것 */
-    var rank = { late:0, soon:1, todo:2, ok:3 };
-    g.docs.sort(function(a, b){
-      var x = rank[dcState(a)], y = rank[dcState(b)];
-      return x !== y ? x - y : (+a.ord || 0) - (+b.ord || 0);
-    });
-    g.left = g.docs.filter(dcNeeds).length;
-    g.hot = g.docs.some(function(d){ var s = dcState(d); return s === 'late' || s === 'soon'; });
-  });
-  return out;
-}
-function dcUses(){
-  var out = [];
-  dcGroups().forEach(function(g){ if(g.name !== '그 밖에') out.push(g.name); });
-  return out;
+/* 할 일 목록 줄의 작은 표시 — 남은 서류가 있을 때만 */
+function dcTag(todoId){
+  var l = dcOfTodo(todoId);
+  if(!l.length) return null;
+  var ok = l.filter(function(d){ return d.ready; }).length;
+  if(ok === l.length) return null;
+  return el('span', 'tdwhen num', '서류 ' + ok + '/' + l.length);
 }
 
 function dcRow(d){
-  var st = dcState(d);
   var b = el('button', 'tdrow' + (d.ready ? ' dcok' : ''));
   var chk = el('span', 'tdchk', d.ready ? '✓' : '');
   var nm = el('span', 'tdnm'); nm.textContent = d.title || '(이름 없음)';
   b.appendChild(chk); b.appendChild(nm);
-  if(st === 'late') b.appendChild(el('span', 'dfst late', '기한 지남'));
-  else if(st === 'soon'){ var l = dcLeft(d); b.appendChild(el('span', 'dfst new', l === 0 ? '오늘까지' : 'D-' + l)); }
-  else if(st === 'ok' && dcUntil(d)) b.appendChild(el('span', 'tdwhen', '~' + tdMD(dcUntil(d))));
-  else if(st === 'todo' && +d.valid) b.appendChild(el('span', 'tdwhen', '발급 ' + d.valid + '개월 안'));
+  if(String(d.memo || '').trim()) b.appendChild(el('span', 'tdwhen', '메모'));
   b.onclick = function(ev){
     if(ev.target.closest('.tdchk')){ dcToggle(d, chk, b); return; }
     openDoc(d);
@@ -9314,73 +9248,16 @@ function dcRow(d){
 function dcToggle(d, chk, row){
   var cur = hqFind('docs', d.id);
   if(!cur) return;
-  /* 유효기간이 있는데 발급일이 없거나 이미 지났다 = 새로 뗀 것 → 발급일을 확인받는다 */
-  if(!cur.ready && +cur.valid && (!cur.issued || (dcLeft(cur) !== null && dcLeft(cur) < 0))){
-    openDoc(cur, { ready:true, issued:todayStr() });
-    toast('발급일을 확인해 주세요');
-    return;
-  }
   cur.ready = !cur.ready;
   cur.updated = Date.now();
   if(!hqSave()) return;
   row.classList.toggle('dcok', cur.ready);
   chk.textContent = cur.ready ? '✓' : '';
-  toast(cur.ready ? '준비됨으로 바꿨습니다' : '되돌렸습니다');
-  setTimeout(function(){ dcRedraw(); }, 380);
+  toast(cur.ready ? '챙겼습니다' : '되돌렸습니다');
 }
 function dcRedraw(){
-  if(curPage === 'house') renderHouse();
   if($('#todosheet').style.display === 'flex') drawTodo();
-}
-
-/* 우리집 탭의 서류 카드 — renderHouse 가 부른다 */
-function dcCard(w){
-  var gs = dcGroups(), all = hqLive('docs');
-  var left = all.filter(dcNeeds).length;
-  var late = all.filter(function(d){ return dcState(d) === 'late'; }).length;
-  var soon = all.filter(function(d){ return dcState(d) === 'soon'; }).length;
-
-  var c = el('div', 'card tdcard');
-  c.appendChild(el('h2', null, '서류'));
-  var sum = el('div', 'tiny muted');
-  sum.style.cssText = 'margin:0 0 2px;line-height:1.6';
-  if(!all.length) sum.innerHTML = '아직 적은 서류가 없습니다.<br>필요한 서류를 적어 두면 준비했는지 한눈에 보입니다.';
-  else if(!left) sum.textContent = '모두 준비됐어요 · ' + all.length + '개';
-  else{
-    var p = ['남은 ' + left + '개'];
-    if(late) p.push('기한 지남 ' + late + '개');
-    if(soon) p.push('곧 기한 ' + soon + '개');
-    sum.textContent = p.join(' · ');
-  }
-  c.appendChild(sum);
-
-  /* 안 누른 묶음: 급한 것이 있는 묶음 + 남은 것이 있는 첫 묶음만 펼친다 */
-  var firstLeft = null;
-  gs.forEach(function(g){ if(!firstLeft && g.left) firstLeft = g.name; });
-  gs.forEach(function(g){
-    var open = (g.name in dcOpenG) ? dcOpenG[g.name] : (g.hot || g.name === firstLeft || gs.length === 1);
-    var hd = el('button', 'dcgrp');
-    var nm = el('span', 'grow'); nm.textContent = g.name;
-    hd.appendChild(nm);
-    hd.appendChild(g.left ? el('span', 'muted', '남은 ' + g.left + ' / ' + g.docs.length)
-                          : el('span', 'dcdone', '다 준비'));
-    hd.appendChild(el('span', 'muted', open ? '⌃' : '⌄'));
-    hd.onclick = function(){ dcOpenG[g.name] = !open; renderHouse(); };
-    c.appendChild(hd);
-    if(open){
-      var box = el('div', 'tdlist tdsub');
-      g.docs.forEach(function(d){ box.appendChild(dcRow(d)); });
-      c.appendChild(box);
-    }
-  });
-
-  var acts = el('div');
-  acts.style.cssText = 'display:flex;gap:18px;padding:12px 2px 14px';
-  var ad = el('button', 'tdlink', '＋ 서류 적기');
-  ad.onclick = function(){ openDoc(null); };
-  acts.appendChild(ad);
-  c.appendChild(acts);
-  w.appendChild(c);
+  if(curPage === 'cal') renderCal();
 }
 
 /* 할 일 시트 「더 적기」 안 — 이 할 일에 필요한 서류 */
@@ -9388,7 +9265,7 @@ function dcTodoBlock(b){
   if(!tdEditId) return;
   b.appendChild(el('div', 'fld'));
   b.appendChild(fldLabel('필요한 서류'));
-  var list = dcOfTodo(tdEditId).sort(function(a, b2){ return (+a.ord || 0) - (+b2.ord || 0); });
+  var list = dcOfTodo(tdEditId);
   if(list.length){
     var box = el('div', 'tdq');
     var lb = el('div', 'tdlist');
@@ -9399,13 +9276,13 @@ function dcTodoBlock(b){
   }
   var add = el('button', 'btn ghost', '＋ 서류 더하기');
   add.style.cssText = 'margin:0;padding:12px;font-size:15px';
-  add.onclick = function(){ openDoc(null, { todoId:tdEditId }); };
+  add.onclick = function(){ openDoc(null, tdEditId); };
   b.appendChild(add);
 }
 
 /* ── 서류 적기 · 고치기 ───────────────────────────────────────── */
-var dcraft = null, dcOrig = null, dcMore = false;
-function openDoc(d, preset){
+var dcraft = null, dcOrig = null;
+function openDoc(d, todoId){
   if(d){
     dcOrig = hqClone(hqFind('docs', d.id) || d);
     dcraft = hqClone(dcOrig);
@@ -9413,31 +9290,13 @@ function openDoc(d, preset){
     $('#dc-del').style.display = '';
   }else{
     dcOrig = null;
-    dcraft = { id:'', title:'', use:dcLastUse, ready:false, issued:'', valid:0, place:'', memo:'',
-               todoId:'', ord:Date.now() };
-    $('#dc-title').textContent = '서류 적기';
+    dcraft = { id:'', title:'', ready:false, memo:'', todoId:todoId || '', ord:Date.now() };
+    $('#dc-title').textContent = '서류 더하기';
     $('#dc-del').style.display = 'none';
   }
-  if(preset) for(var k in preset) dcraft[k] = preset[k];
-  if(!d && preset && preset.todoId && !('use' in preset)){
-    /* 할 일에서 열면: 그 할 일에 이미 이어진 서류의 용도, 없으면 할 일 이름을 용도로 제안한다 — 바꿔도 된다 */
-    var sib = dcOfTodo(preset.todoId).filter(function(x){ return String(x.use || '').trim(); });
-    var t = dcTodo(preset.todoId);
-    dcraft.use = sib.length ? String(sib[0].use).trim() : (t ? String(t.title || '').slice(0, 20) : '');
-  }
-  dcMore = !!(preset && preset.issued) || !!(d && (d.issued || +d.valid || d.place || d.memo || d.todoId));
   drawDoc();
   $('#dcsheet').style.display = 'flex';
   $('#dc-body').scrollTop = 0;
-}
-function dcMoreLabel(){
-  var d = dcraft, parts = [];
-  if(d.issued) parts.push('발급일');
-  if(+d.valid) parts.push('유효기간');
-  if(String(d.place || '').trim()) parts.push('보관 위치');
-  if(dcTodo(d.todoId)) parts.push('할 일');
-  if(String(d.memo || '').trim()) parts.push('메모');
-  return '더 적기' + (parts.length ? ' · ' + parts.join(' · ') : '') + ' ⌄';
 }
 function drawDoc(){
   var b = $('#dc-body'); b.innerHTML = '';
@@ -9446,123 +9305,32 @@ function drawDoc(){
   b.appendChild(fldLabel('무슨 서류'));
   var ti = el('input');
   ti.value = d.title || '';
-  ti.placeholder = '예: 주민등록등본';
+  ti.placeholder = '예: 주민등록등본, 도장';
   ti.maxLength = 60;
   ti.oninput = function(){ d.title = ti.value; };
   b.appendChild(ti);
   b.appendChild(el('div', 'fld'));
 
-  b.appendChild(fldLabel('어디에 쓰나요'));
-  var ch = el('div', 'chips');
-  var uses = dcUses();
-  if(d.use && uses.indexOf(d.use) < 0) uses.push(d.use);
-  uses.forEach(function(u){
-    var btn = el('button', d.use === u ? 'on' : '', u);
-    btn.onclick = function(){ d.use = (d.use === u ? '' : u); drawDoc(); };
-    ch.appendChild(btn);
-  });
-  var own = el('button', '', '＋ 직접 적기');
-  own.onclick = function(){
-    var v = prompt('어디에 쓰나요 (예: 연말정산)', '');
-    v = String(v || '').trim().slice(0, 20);
-    if(v){ d.use = v; drawDoc(); }
-  };
-  ch.appendChild(own);
-  b.appendChild(ch);
-  b.appendChild(el('div', 'fld'));
-
-  b.appendChild(evCheck('준비됐어요', !!d.ready, function(v){
-    d.ready = v;
-    if(v && +d.valid && !d.issued){ d.issued = todayStr(); dcMore = true; }
-    drawDoc();
-  }));
-  b.appendChild(el('div', 'fld'));
-
-  var mb = el('button', 'btn ghost', dcMore ? '접기 ⌃' : dcMoreLabel());
-  mb.style.cssText = 'margin:0;padding:12px;font-size:15px';
-  mb.onclick = function(){ dcMore = !dcMore; drawDoc(); };
-  b.appendChild(mb);
-  if(!dcMore) return;
-  b.appendChild(el('div', 'fld'));
-
-  /* 발급일 · 유효기간 */
-  var r2 = el('div', 'row2'), c1 = el('div'), c2 = el('div');
-  c1.appendChild(fldLabel('발급일'));
-  var di = el('input'); di.type = 'date'; di.value = d.issued || '';
-  di.onchange = function(){ d.issued = di.value || ''; drawDoc(); };
-  c1.appendChild(di);
-  c2.appendChild(fldLabel('유효기간'));
-  var vs = el('select');
-  DC_VALID.forEach(function(n){
-    var o = el('option', null, n ? '발급 ' + n + '개월' : '없음'); o.value = n;
-    if((+d.valid || 0) === n) o.selected = true;
-    vs.appendChild(o);
-  });
-  vs.onchange = function(){ d.valid = +vs.value || 0; drawDoc(); };
-  c2.appendChild(vs);
-  r2.appendChild(c1); r2.appendChild(c2);
-  b.appendChild(r2);
-  var u = dcUntil(d);
-  if(u){
-    var l = Math.round((dcDate(u) - dcDate(todayStr())) / 86400000);
-    var info = el('div', 'tiny');
-    info.style.cssText = 'margin:9px 2px 0;font-weight:700;color:' + (l < 0 ? 'var(--minus)' : (l <= 7 ? 'var(--warn-txt)' : 'var(--sub)'));
-    info.textContent = l < 0 ? '기한이 지났어요 · ' + tdMD(u) + '까지였어요. 다시 떼야 해요.'
-                     : tdMD(u) + '까지 쓸 수 있어요' + (l === 0 ? ' · 오늘까지' : ' · ' + l + '일 남음');
-    b.appendChild(info);
-  }else if(+d.valid && !d.issued){
-    var hint = el('div', 'tiny muted', '발급일을 적으면 언제까지 쓸 수 있는지 알려 드려요.');
-    hint.style.margin = '9px 2px 0';
-    b.appendChild(hint);
-  }
-  b.appendChild(el('div', 'fld'));
-
-  b.appendChild(fldLabel('어디에 두었나요'));
-  var pi = el('input');
-  pi.value = d.place || '';
-  pi.placeholder = '예: 서류 파일철, 폰 사진첩';
-  pi.maxLength = 60;
-  pi.oninput = function(){ d.place = pi.value; };
-  b.appendChild(pi);
-  var nb = el('div', 'tiny muted', '주민번호·계좌번호 같은 번호는 적지 마세요.');
-  nb.style.margin = '7px 2px 0';
-  b.appendChild(nb);
-  b.appendChild(el('div', 'fld'));
-
-  b.appendChild(fldLabel('이어진 할 일'));
-  var ts = el('select');
-  var t0 = el('option', null, '없음'); t0.value = ''; ts.appendChild(t0);
-  var gname = {};
-  tdGroups().forEach(function(g){ gname[g.id] = g.title || ''; });
-  hqLive('todos').slice().sort(function(a, b2){
-    return (+a.ord || 0) - (+b2.ord || 0);
-  }).forEach(function(t){
-    var o = el('option'); o.value = t.id;
-    o.textContent = (gname[t.gid] ? gname[t.gid] + ' · ' : '') + (t.title || '(이름 없음)') + (t.done ? ' (끝남)' : '');
-    if(t.id === d.todoId) o.selected = true;
-    ts.appendChild(o);
-  });
-  ts.onchange = function(){ d.todoId = ts.value; };
-  b.appendChild(ts);
+  b.appendChild(evCheck('챙겼어요', !!d.ready, function(v){ d.ready = v; drawDoc(); }));
   b.appendChild(el('div', 'fld'));
 
   b.appendChild(fldLabel('메모 (안 적어도 됩니다)'));
   var mi = el('textarea');
   mi.rows = 2; mi.maxLength = 300;
   mi.value = d.memo || '';
-  mi.placeholder = '예: 원본 필요, 2부';
+  mi.placeholder = '예: 원본 필요, 발급 1개월 이내';
   mi.style.resize = 'none';
   mi.oninput = function(){ d.memo = mi.value; };
   b.appendChild(mi);
+  var nb = el('div', 'tiny muted', '사진·파일이나 주민번호·계좌번호 같은 번호는 적지 마세요.');
+  nb.style.margin = '7px 2px 0';
+  b.appendChild(nb);
 }
 $('#dc-cancel').onclick = function(){ $('#dcsheet').style.display = 'none'; };
 $('#dc-save').onclick = function(){
   var d = dcraft;
   d.title = String(d.title || '').trim();
-  d.use = String(d.use || '').trim();
-  d.place = String(d.place || '').trim();
   d.memo = String(d.memo || '').trim();
-  d.valid = +d.valid || 0;
   if(!d.title){ toast('무슨 서류인지 적어주세요'); return; }
   if(!d.id) d.id = uid();
   if(!tdSame(d, dcOrig, DC_KEYS)){
@@ -9570,8 +9338,6 @@ $('#dc-save').onclick = function(){
     hqPut('docs', hqClone(d));
   }
   if(!hqSave()) return;
-  dcLastUse = d.use;
-  if(d.use) dcOpenG[d.use] = true;
   $('#dcsheet').style.display = 'none';
   toast('저장했습니다');
   dcRedraw();
@@ -9677,17 +9443,12 @@ function testDemo(){
   ['관리비 자동이체 신청하기', '현관 비밀번호는 들어가는 날 바로 바꾸기', '가스 점검 날짜는 관리사무소 공지 확인'].forEach(function(t, i){
     h.notes.push({ id:'ex-n' + i, text:t, ord:i, updated:now, deleted:false });
   });
-  /* 서류 (어느 집에나 있을 법한 예시) — [용도, 이름, 준비, 발급일, 유효기간(개월), 보관 위치, 이어진 할 일] */
-  [['자동차 보험', '운전경력증명서', false, '', 0, '', ''],
-   ['자동차 보험', '차량등록증 사본', true, '', 0, '서류 파일철', ''],
-   ['자동차 보험', '가족관계증명서', true, day(-26), 1, '서류 파일철', ''],
-   ['여권 재발급', '기존 여권', false, '', 0, '', 'ex-t8'],
-   ['여권 재발급', '여권용 사진', true, '', 0, '책상 서랍', 'ex-t8'],
-   ['연말정산', '기부금 영수증', false, '', 0, '', ''],
-   ['연말정산', '안경 구입 영수증', true, '', 0, '폰 사진첩', ''],
-   ['휴대폰 개통', '신분증', true, '', 0, '지갑', '']].forEach(function(x, i){
-    h.docs.push({ id:'ex-c' + i, use:x[0], title:x[1], ready:x[2], issued:x[3], valid:x[4], place:x[5], memo:'',
-                  todoId:x[6], ord:i, updated:now, deleted:false });
+  /* 할 일에 딸린 서류 (어느 집에나 있을 법한 예시) — [이어진 할 일, 이름, 챙김, 메모] */
+  [['ex-t2', '운전경력증명서', false, ''],
+   ['ex-t2', '차량등록증 사본', true, ''],
+   ['ex-t8', '기존 여권', false, ''],
+   ['ex-t8', '여권용 사진', true, '6개월 안에 찍은 것']].forEach(function(x, i){
+    h.docs.push({ id:'ex-c' + i, todoId:x[0], title:x[1], ready:x[2], memo:x[3], ord:i, updated:now, deleted:false });
   });
   return h;
 }
