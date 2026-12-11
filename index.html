@@ -130,7 +130,7 @@ select{appearance:none;-webkit-appearance:none;
   position:fixed;left:0;right:0;bottom:0;z-index:40;
   background:var(--card);border-top:1px solid var(--line);
   padding-bottom:var(--safe-b);
-  display:grid;grid-template-columns:repeat(5,1fr);
+  display:grid;grid-template-columns:repeat(6,1fr);   /* 2026-12-11 메모 탭이 생겨 6칸 */
 }
 #nav.hidden{display:none}
 #nav button{height:var(--nav-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
@@ -508,6 +508,105 @@ select{appearance:none;-webkit-appearance:none;
 .glist .r:last-child{border-bottom:0}
 .glist .r .sub{margin-left:auto;font-size:13px;font-weight:600;color:var(--sub)}
 .glist .r .sub.warn{color:var(--minus)}
+
+/* ============================================================
+   메모 (2026-12-11 신설) — 폰 기본 메모장처럼.
+   모든 이름표를 mm- 로 시작해 기존 화면 규칙과 섞이지 않게 한다.
+   ============================================================ */
+.mm-q{margin-bottom:12px}
+.mm-grp{font-size:13px;font-weight:800;color:var(--sub);margin:14px 4px 7px;letter-spacing:-.3px}
+.mm-row{display:block;width:100%;text-align:left;background:var(--card);border:var(--cardline);
+  border-radius:var(--r2);padding:13px 15px;margin-bottom:8px;color:var(--txt)}
+.mm-row:active{opacity:.6}
+.mm-row .t{font-size:16px;font-weight:800;letter-spacing:-.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-row .t.none{color:var(--dim)}
+.mm-row .p{font-size:13.5px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font-weight:500}
+.mm-delrow{display:flex;align-items:center;gap:10px;background:var(--card);border:var(--cardline);
+  border-radius:var(--r2);padding:10px 12px 10px 15px;margin-bottom:8px}
+.mm-delrow .t{flex:1;min-width:0;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-delrow button{flex:none;font-size:14px;font-weight:700;color:var(--accent);padding:8px 6px}
+.mm-link{display:block;width:100%;text-align:center;font-size:14px;font-weight:700;color:var(--sub);padding:12px 0}
+.mm-sync{text-align:center;font-size:13px;color:var(--dim);line-height:1.6;padding:6px 0 0;font-weight:600}
+.mm-sync.bad{color:var(--minus)}
+
+#mm-sheet{position:fixed;inset:0;z-index:62;background:var(--card);display:none;flex-direction:column}
+#mm-sheet .sh-head{border-bottom:1px solid var(--line2)}
+#mm-sheet .sh-head button.on{color:var(--plus)}
+#mm-body{flex:1;overflow-y:auto;padding:4px 16px calc(60px + var(--safe-b))}
+input.mm-title{border:none;background:transparent;border-radius:0;font-size:24px;font-weight:800;
+  letter-spacing:-.8px;padding:12px 0 8px 22px}
+input.mm-title:focus{outline:none}
+input.mm-title::placeholder{color:var(--dim)}
+.mm-blk{display:flex;align-items:flex-start;margin:0 0 4px -6px;border-radius:10px;background:var(--card)}
+.mm-blk.drag{position:relative;z-index:5;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.mm-handle{flex:none;width:28px;min-height:42px;color:var(--dim);font-size:15px;line-height:42px;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mm-bbody{flex:1;min-width:0}
+body.mm-nosel{user-select:none;-webkit-user-select:none}
+.mm-unknown{font-size:14px;color:var(--dim);padding:11px 0}
+
+.mm-text{min-height:42px;padding:9px 2px;font-size:16.5px;line-height:1.6;outline:none;
+  word-break:break-word;overflow-wrap:anywhere;color:var(--txt)}
+.mm-text:empty::before{content:attr(data-ph);color:var(--dim)}
+.mm-text[contenteditable="true"]{background:var(--line2);border-radius:8px;padding:9px 9px}
+.mm-text h3{font-size:19.5px;font-weight:800;margin:2px 0;letter-spacing:-.6px;line-height:1.45}
+.mm-text b{font-weight:800}
+.mm-text mark{background:rgba(255,210,0,.42);color:inherit;border-radius:3px;padding:0 1px}
+.mm-text a{color:var(--accent);text-decoration:underline;word-break:break-all}
+.mm-tb{display:none;position:sticky;top:0;z-index:3;gap:6px;padding:6px 0;background:var(--card)}
+.mm-tb.on{display:flex}
+.mm-tb button{border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-size:14px;
+  font-weight:700;color:var(--sub);background:var(--card)}
+.mm-tb button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.mm-item{display:flex;align-items:flex-start;gap:8px}
+.mm-cb{flex:none;position:relative;width:22px;height:22px;margin-top:8px;border-radius:50%;
+  border:2px solid var(--line);display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:800;color:#fff}
+.mm-cb::before{content:'';position:absolute;inset:-10px}
+.mm-item.done .mm-cb{background:var(--plus);border-color:var(--plus)}
+.mm-imid{flex:1;min-width:0}
+textarea.mm-itxt{display:block;border:none;background:transparent;border-radius:0;padding:7px 0;
+  font-size:16px;line-height:1.5;resize:none;overflow:hidden;min-height:38px;height:38px}
+textarea.mm-itxt:focus{outline:none}
+textarea.mm-itxt::placeholder{color:var(--dim)}
+.mm-item.done textarea.mm-itxt{text-decoration:line-through;color:var(--dim)}
+input.mm-inote{display:block;border:none;background:var(--line2);border-radius:8px;padding:6px 9px;
+  font-size:14px;color:var(--sub);margin:0 0 6px}
+input.mm-inote:focus{outline:none}
+.mm-addnote{display:none;font-size:13px;font-weight:700;color:var(--accent);padding:0 0 7px}
+.mm-item.focus .mm-addnote.can{display:block}
+.mm-whos{flex:none;display:flex;gap:3px;margin-top:9px}
+.mm-who{width:20px;height:20px;border-radius:50%;font-size:10.5px;font-weight:800;line-height:1;
+  display:flex;align-items:center;justify-content:center;border:1.5px solid currentColor;color:var(--sub)}
+.mm-who.w0{color:var(--p0)}
+.mm-who.w1{color:var(--p1)}
+.mm-who.chk{color:#fff;background:var(--sub);border-color:var(--sub)}
+.mm-who.chk.w0{background:var(--p0);border-color:var(--p0)}
+.mm-who.chk.w1{background:var(--p1);border-color:var(--p1)}
+.mm-idel{display:none;flex:none;width:30px;height:38px;color:var(--dim);font-size:15px}
+.mm-item.focus .mm-idel{display:block}
+.mm-additem{display:block;font-size:14.5px;font-weight:700;color:var(--accent);padding:8px 0 8px 30px}
+.mm-donehd{display:block;font-size:14px;font-weight:700;color:var(--sub);padding:6px 0 6px 30px}
+.mm-addblk{display:block;width:100%;margin:14px 0 0;padding:13px;border:1.5px dashed var(--line);
+  border-radius:var(--r2);font-size:15px;font-weight:700;color:var(--sub);text-align:center}
+
+#mm-act{position:fixed;inset:0;z-index:84;background:rgba(0,0,0,.45);display:none}
+#mm-act.on{display:block}
+#mm-act .box{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;
+  background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(18px + var(--safe-b))}
+#mm-act .ttl{font-size:16px;font-weight:800;margin:2px 2px 12px;letter-spacing:-.4px}
+#mm-act .opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:8px;
+  font-size:16px;font-weight:700;color:var(--txt)}
+#mm-act .opt.dan{color:var(--minus)}
+#mm-act .opt .e{width:24px;text-align:center}
+#mm-snack{position:fixed;left:50%;transform:translateX(-50%);z-index:86;display:none;align-items:center;gap:14px;
+  background:#191F28;color:#fff;border-radius:14px;padding:10px 10px 10px 18px;font-size:15px;font-weight:700;
+  white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+#mm-snack.on{display:flex}
+#mm-snack button{color:#7DB7FF;font-weight:800;padding:8px 8px}
 </style>
 </head>
 <body>
@@ -895,12 +994,22 @@ select{appearance:none;-webkit-appearance:none;
     <div class="tiny muted" style="text-align:center;padding:6px 0 4px 0" id="s-ver"></div>
   </section>
 
+  <!-- ══════════ 메모 (2026-12-11 신설) ══════════
+       가계부와 따로 저장한다(폰 저장소의 다른 칸 · 창고의 다른 파일). 아래 「16. 메모」 참고. -->
+  <section class="page" id="pg-memo">
+    <div class="head"><h1>메모</h1><div class="spacer"></div>
+      <button class="tiny muted" id="mm-me" style="font-weight:700"></button></div>
+    <input type="search" class="mm-q" id="mm-q" placeholder="메모 찾기" autocomplete="off">
+    <div id="mm-list"></div>
+  </section>
+
   <!-- ══════════ 하단 탭 ══════════ -->
   <nav id="nav">
     <button data-go="home" class="on"><span class="ic">🏠</span>홈</button>
     <button data-go="list"><span class="ic">📋</span>내역</button>
     <button data-go="cal"><span class="ic">📅</span>일정</button>
     <button data-go="asset"><span class="ic">🏦</span>살림</button>
+    <button data-go="memo"><span class="ic">📝</span>메모</button>
     <button data-go="set"><span class="ic">⚙️</span>설정</button>
   </nav>
   <button id="fab">＋</button>
@@ -1194,6 +1303,29 @@ select{appearance:none;-webkit-appearance:none;
   <div id="em-body"></div>
   <button class="btn ghost" id="em-close" style="margin-top:16px">닫기</button>
 </div></div>
+
+<!-- ══════════ 메모 하나 열기 (z-index 62 — 하단 탭·＋ 위, 다른 시트와는 함께 안 열린다) ══════════ -->
+<div id="mm-sheet">
+  <div class="sh-head">
+    <button id="mm-back">‹ 메모</button>
+    <div class="ttl"></div>
+    <button id="mm-pin">고정</button>
+    <button id="mm-del" class="del">삭제</button>
+  </div>
+  <div id="mm-body">
+    <input class="mm-title" id="mm-title" placeholder="제목" autocomplete="off" maxlength="80">
+    <div id="mm-blocks"></div>
+    <button class="mm-addblk" id="mm-addblk">＋ 블록 넣기</button>
+  </div>
+</div>
+<!-- 메모의 고르기 판(블록 종류 · 블록 옮기기/지우기 · 이 폰 주인) -->
+<div id="mm-act"><div class="box">
+  <div class="ttl" id="mm-act-t"></div>
+  <div id="mm-act-list"></div>
+  <button class="btn ghost" id="mm-act-x" style="margin:4px 0 0">닫기</button>
+</div></div>
+<!-- 지운 것을 바로 되돌리는 줄 -->
+<div id="mm-snack"><span id="mm-snack-t"></span><button id="mm-snack-u">되돌리기</button></div>
 <div id="toast"></div>
 
 <script>
@@ -1374,7 +1506,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-10 09:21';
+var APP_TOUCHED = '12-11 14:18';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -2546,6 +2678,8 @@ function go(p){
   if(p==='cal')  renderCal();
   if(p==='asset') renderAsset();
   if(p==='set') renderSet();
+  /* 메모는 따로 떨어진 기능이라, 메모 쪽에서 무슨 일이 나도 다른 탭이 멈추지 않게 감싼다 */
+  if(p==='memo'){ try{ mmShowList(); }catch(e){ console.error(e); } }
 }
 $$('#nav button').forEach(function(b){
   b.onclick=function(){
@@ -2845,7 +2979,7 @@ function renderHome(){
       그건 「반복」에 등록하면 고정으로 넘어간다.
    🆕 2026-12-10 — **카드 할부 회차는 변동비로 센다.**
       할부는 앱 안에서 「끝이 있는 반복」으로 만들어서 ruleId 가 붙는다. 그래서 예전에는
-      고정비로 잡혀 통계 「고정비 빼고」(기본)에서 통째로 빠졌다 — 11월 누베베 한약 2/3가
+      고정비로 잡혀 통계 「고정비 빼고」(기본)에서 통째로 빠졌다 — 할부 2회차가
       통계에 안 보여 카드사 앱과 숫자가 안 맞았다(사용자 지적, 실측 재현).
       할부는 그때 골라서 산 물건을 나눠 낸 것이지 매달 나가는 고정비가 아니다.
       손으로 등록한 반복(주거 할부금 등, inst 없음)은 그대로 고정비다.
@@ -4903,6 +5037,7 @@ function commitTx(keepOpen){
    일정 탭에서 ＋ 를 눌렀는데 「지출 적기」가 뜨면 엉뚱하기 때문. */
 $('#fab').onclick=function(){
   if(curPage==='cal'){ openEvent(null); return; }
+  if(curPage==='memo'){ mmNew(); return; }     /* 메모 탭에서는 새 메모 */
   openSheet(null);
 };
 $('#sh-cancel').onclick=closeSheet;
@@ -7961,6 +8096,1026 @@ $('#s-wipe').onclick=function(){
 };
 
 /* ============================================================================
+   16. 메모 (2026-12-11 신설) — 폰 기본 메모장처럼 쓰는 칸
+   ----------------------------------------------------------------------------
+   가계부 살림(DB)과 **완전히 따로** 둔다.
+     - 폰 저장소의 다른 칸(MM_KEY), 창고의 다른 파일(MM_FILE)
+     - 가계부 맞추기(syncNow) · 백업 · 「모두 지우기」는 메모를 건드리지 않는다
+     - 메모 쪽 코드는 DB 를 읽기만 한다(사람 이름 DB.people)
+   왜 따로인가: 옛 판 앱은 창고에 올릴 때 자기가 아는 항목만 골라 올린다(syncPayload).
+   같은 파일에 넣으면 옛 판을 연 폰이 메모를 통째로 지워 버린다.
+
+   생김새: 메모 하나 = 제목 + 블록을 위에서 아래로 쌓은 것.
+     notes  : { id, title, pin, by, updated, deleted, auto }
+     blocks : { id, noteId, type, pos, posAt, data, by, updated, deleted }
+              'text'  — data.html (b · h3 · mark · br · div 만 남긴다)
+              'check' — 줄은 items 에 따로 둔다(줄 단위로 합치려고)
+     items  : { id, blockId, text, note, done, by, doneBy, pos, posAt, updated, deleted }
+     by / doneBy : 0 · 1 = DB.people 의 몇 번째 사람인가. 이 폰이 누구 것인지는 MM_ME_KEY.
+
+   합치는 방식(두 폰이 비슷한 때 고쳐도):
+     - 줄(행)마다 최신(updated)이 이긴다. 체크 목록의 줄은 items 한 줄이라 **줄 단위**,
+       글 같은 블록은 blocks 한 줄이라 **블록 단위**로 합쳐진다.
+     - 순서(pos)는 내용과 따로 시각(posAt)을 둔다 — 한 사람이 끌어 옮기는 사이
+       다른 사람이 그 블록 글을 고쳐도 둘 다 남는다.
+     - 지운 것은 지움표시(deleted)로 남긴다. 아예 빼면 상대 폰이 되살려 올린다.
+     - 이 판이 모르는 목록·블록 종류(다음 단계에서 생길 것)도 그대로 받아 그대로 올린다.
+   ============================================================================ */
+var MM_KEY = 'ourledger_memo_v1';
+var MM_ME_KEY = 'ourledger_memo_me';       /* 이 폰이 누구 것인가 — 폰마다 달라서 창고에 안 올린다 */
+var MM_FILE = 'ourmemo.json';
+var MM_HL = 'rgba(255, 210, 0, 0.42)';     /* 형광펜 — 밝은·어두운 화면 둘 다 읽히는 반투명 노랑 */
+var MM = null;
+var mmBusy = false, mmAgain = false, mmT = null, mmShape = null, mmErr = '', mmLast = 0;
+var mmSaveT = null, mmOpen = null, mmQ = '', mmShowDel = false, mmRedrawLater = false;
+var mmDoneOpen = {};                         /* 「완료 n개」를 펼쳐 둔 체크 목록 — 이 폰 화면에만 */
+var mmPasting = false, mmSelEd = null, mmSelRange = null;
+var mmSnackT = null, mmSnackFn = null;
+
+/* ── 저장 ─────────────────────────────────────────────────────────── */
+function mmBlank(){ return { v:1, notes:[], blocks:[], items:[] }; }
+function mmNorm(){
+  if(!MM || typeof MM !== 'object' || Array.isArray(MM)) MM = mmBlank();
+  ['notes','blocks','items'].forEach(function(k){ if(!Array.isArray(MM[k])) MM[k] = []; });
+  if(!MM.v) MM.v = 1;
+}
+function mmLoad(){
+  try{ var raw = localStorage.getItem(MM_KEY); MM = raw ? JSON.parse(raw) : mmBlank(); }
+  catch(e){ MM = mmBlank(); }
+  mmNorm();
+}
+function mmStore(){
+  try{ localStorage.setItem(MM_KEY, JSON.stringify(MM)); return true; }
+  catch(e){
+    alert('메모를 저장하지 못했습니다.\n\n폰의 저장 공간이 가득 찼습니다.\n방금 적은 것은 아직 저장되지 않았습니다.');
+    return false;
+  }
+}
+function mmSave(){
+  clearTimeout(mmSaveT); mmSaveT = null;
+  if(!mmStore()) return false;
+  mmOnSave();
+  return true;
+}
+/* 글자를 칠 때마다 폰에 쓰면 무거워서 잠깐 몰아서 쓴다. 화면을 떠날 때는 mmFlush 로 바로 쓴다. */
+function mmSaveSoon(){ clearTimeout(mmSaveT); mmSaveT = setTimeout(mmSave, 400); }
+function mmFlush(){ if(mmSaveT) mmSave(); }
+
+function mmLive(k){ return (MM[k] || []).filter(function(r){ return r && !r.deleted; }); }
+function mmGet(k, id){
+  var l = MM[k] || [], i;
+  for(i = 0; i < l.length; i++) if(l[i] && l[i].id === id) return l[i];
+  return null;
+}
+function mmTouch(r){ r.updated = Date.now(); return r; }
+function mmEsc(s){
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── 이 폰은 누구 것인가 · 이름 첫 글자 ─────────────────────────────── */
+function mmMe(){
+  try{ var v = localStorage.getItem(MM_ME_KEY); return (v === '0' || v === '1') ? +v : -1; }
+  catch(e){ return -1; }
+}
+function mmSetMe(w){ try{ localStorage.setItem(MM_ME_KEY, String(w)); }catch(e){} }
+function mmName(w){ return (DB && DB.people && DB.people[w]) || (w === 1 ? '아내' : '남편'); }
+function mmInit(w){ return (w === 0 || w === 1) ? (Array.from(mmName(w))[0] || '?') : ''; }
+function mmPickMe(then){
+  mmMenu('이 폰은 누구 폰인가요?', [0,1].map(function(w){
+    return { e:mmInit(w), t:mmName(w), fn:function(){ mmSetMe(w); mmDrawList(); if(then) then(); } };
+  }), '체크 목록에 누가 적고 체크했는지 이름 첫 글자로 표시합니다.');
+}
+
+/* ── 순서 ─────────────────────────────────────────────────────────── */
+function mmByPos(a, b){ return (a.pos - b.pos) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); }
+function mmBlocksOf(noteId){
+  return mmLive('blocks').filter(function(b){ return b.noteId === noteId; }).sort(mmByPos);
+}
+function mmItemsOf(blockId){
+  return mmLive('items').filter(function(it){ return it.blockId === blockId; }).sort(mmByPos);
+}
+function mmPosBetween(a, b){
+  if(a == null && b == null) return 1;
+  if(a == null) return b - 1;
+  if(b == null) return a + 1;
+  return (a + b) / 2;
+}
+/* 사이에 끼우기를 수없이 하면 숫자 간격이 너무 좁아진다 — 그때만 1, 2, 3… 으로 다시 매긴다.
+   순서 시각(posAt)만 바뀌므로 내용을 고친 상대 폰의 것과 부딪히지 않는다. */
+function mmRenum(list){
+  var tight = false, i;
+  for(i = 1; i < list.length; i++) if(list[i].pos - list[i-1].pos < 1e-6) tight = true;
+  if(!tight) return;
+  var now = Date.now();
+  list.forEach(function(r, k){ r.pos = k + 1; r.posAt = now; });
+}
+
+/* ── 글 다듬기: 남길 것만 남긴다(제목 h3 · 굵게 b · 형광펜 mark · 줄바꿈) ── */
+function mmClean(html){
+  var t = document.createElement('template');      /* template 안은 그림·스크립트가 안 돈다 */
+  t.innerHTML = html || '';
+  function walk(node){
+    var out = '';
+    Array.prototype.forEach.call(node.childNodes, function(n){
+      if(n.nodeType === 3){ out += mmEsc(n.nodeValue); return; }
+      if(n.nodeType !== 1) return;
+      var tag = n.tagName.toLowerCase(), st = n.getAttribute('style') || '', inner;
+      if(tag === 'br'){ out += '<br>'; return; }
+      if(tag === 'script' || tag === 'style') return;
+      inner = walk(n);
+      if(/^h[1-6]$/.test(tag)){ out += '<h3>' + inner + '</h3>'; return; }
+      if(tag === 'div' || tag === 'p' || tag === 'li'){ out += '<div>' + inner + '</div>'; return; }
+      if(tag === 'b' || tag === 'strong'){ out += inner ? '<b>' + inner + '</b>' : ''; return; }
+      if(tag === 'mark'){ out += inner ? '<mark>' + inner + '</mark>' : ''; return; }
+      if(tag === 'span' || tag === 'font'){
+        var w = inner;
+        if(w && /font-weight\s*:\s*(bold|bolder|[6-9]00)/i.test(st)) w = '<b>' + w + '</b>';
+        var bg = /background(?:-color)?\s*:\s*([^;]+)/i.exec(st);
+        if(w && bg && !/transparent|initial|inherit|rgba\([^)]*,\s*0\s*\)/i.test(bg[1])) w = '<mark>' + w + '</mark>';
+        out += w; return;
+      }
+      out += inner;                                 /* 링크·그 밖의 것은 글자만 남긴다 */
+    });
+    return out;
+  }
+  return walk(t.content);
+}
+/* 글자만 (찾기 · 목록 미리보기 · 비었나 보기) */
+function mmPlain(html){
+  var t = document.createElement('template');
+  t.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|h3|p)>/gi, '\n');
+  return (t.content.textContent || '').replace(/\n{2,}/g, '\n').trim();
+}
+/* 보여줄 때 — 글 속 인터넷 주소를 눌러 열 수 있게 만든다 */
+var MM_URL = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+function mmLinkHtml(html){
+  var t = document.createElement('template');
+  t.innerHTML = mmClean(html);
+  var nodes = [], wk = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT, null), n;
+  while((n = wk.nextNode())) nodes.push(n);
+  nodes.forEach(function(tn){
+    var s = tn.nodeValue, m, last = 0, frag = null;
+    MM_URL.lastIndex = 0;
+    while((m = MM_URL.exec(s))){
+      var u = m[0];
+      while(u.length && /[.,!?;:)\]}'"」』>]$/.test(u)) u = u.slice(0, -1);   /* 문장 부호는 주소에서 뺀다 */
+      if(u.length < 5){ continue; }
+      if(!frag) frag = document.createDocumentFragment();
+      frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var a = document.createElement('a');
+      a.href = /^www\./i.test(u) ? 'https://' + u : u;
+      a.target = '_blank'; a.rel = 'noopener'; a.textContent = u;
+      frag.appendChild(a);
+      last = m.index + u.length;
+      MM_URL.lastIndex = last;
+    }
+    if(!frag) return;
+    frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+  });
+  return t.innerHTML;
+}
+/* 고칠 때 — 형광펜(mark)을 글꼴 바탕색으로 바꿔 둔다. 그래야 형광펜 단추로 켜고 끌 수 있다. */
+function mmEditHtml(html){
+  return mmClean(html).replace(/<mark>/g, '<span style="background-color: ' + MM_HL + '">')
+                      .replace(/<\/mark>/g, '</span>');
+}
+
+/* ── 메모 · 블록 · 줄 만들기 ───────────────────────────────────────── */
+function mmNewBlock(noteId, type){
+  var bl = mmBlocksOf(noteId), now = Date.now();
+  var b = { id:uid(), noteId:noteId, type:type,
+            pos:mmPosBetween(bl.length ? bl[bl.length-1].pos : null, null), posAt:now,
+            data:{}, by:mmMe(), updated:now, deleted:false };
+  if(type === 'text') b.data.html = '';
+  MM.blocks.push(b);
+  return b;
+}
+function mmMakeItem(blockId, pos, text){
+  var now = Date.now();
+  var it = { id:uid(), blockId:blockId, text:text || '', note:'', done:false, by:mmMe(), doneBy:-1,
+             pos:pos, posAt:now, updated:now, deleted:false };
+  MM.items.push(it);
+  return it;
+}
+function mmNoteEmpty(n){
+  if((n.title || '').trim()) return false;
+  return mmBlocksOf(n.id).every(function(b){
+    if(b.type === 'text') return !mmPlain(b.data && b.data.html);
+    if(b.type === 'check') return !mmItemsOf(b.id).some(function(i){ return (i.text || '').trim() || (i.note || '').trim(); });
+    return false;
+  });
+}
+/* 메모 안의 글자 전부 — 찾기용 */
+function mmNoteText(n){
+  var s = [n.title || ''];
+  mmBlocksOf(n.id).forEach(function(b){
+    if(b.type === 'text') s.push(mmPlain(b.data && b.data.html));
+    if(b.type === 'check') mmItemsOf(b.id).forEach(function(i){ s.push(i.text || '', i.note || ''); });
+  });
+  return s.join('\n');
+}
+function mmPreview(n){
+  var out = [], bl = mmBlocksOf(n.id), i;
+  for(i = 0; i < bl.length && out.length < 2; i++){
+    var b = bl[i];
+    if(b.type === 'text') mmPlain(b.data && b.data.html).split('\n').forEach(function(l){ if(l.trim() && out.length < 2) out.push(l.trim()); });
+    if(b.type === 'check'){
+      var its = mmItemsOf(b.id).filter(function(x){ return (x.text || '').trim(); });
+      if(its.length) out.push('☐ ' + its.slice(0, 3).map(function(x){ return x.text.trim(); }).join(', ') + (its.length > 3 ? ' …' : ''));
+    }
+  }
+  return out.join('  ');
+}
+/* 메모를 마지막으로 만진 시각 — 목록 순서용. 메모 줄의 updated 와 섞지 않는다
+   (섞으면 상대가 체크만 해도 제목 고친 것을 이겨 버린다). */
+function mmTouchedMap(){
+  var m = {}, bn = {};
+  MM.notes.forEach(function(n){ if(n) m[n.id] = +n.updated || 0; });
+  MM.blocks.forEach(function(b){
+    if(!b) return; bn[b.id] = b.noteId;
+    m[b.noteId] = Math.max(m[b.noteId] || 0, +b.updated || 0, +b.posAt || 0);
+  });
+  MM.items.forEach(function(it){
+    var nid = it && bn[it.blockId];
+    if(nid) m[nid] = Math.max(m[nid] || 0, +it.updated || 0);
+  });
+  return m;
+}
+
+/* ── 고르기 판 · 되돌리기 줄 ──────────────────────────────────────── */
+function mmMenu(title, opts, sub){
+  $('#mm-act-t').innerHTML = mmEsc(title) + (sub ? '<div class="tiny muted" style="font-weight:500;margin-top:4px;line-height:1.55">' + mmEsc(sub) + '</div>' : '');
+  var box = $('#mm-act-list'); box.innerHTML = '';
+  opts.forEach(function(o){
+    var b = el('button', 'opt' + (o.dan ? ' dan' : ''));
+    b.appendChild(el('span', 'e', mmEsc(o.e || '')));
+    b.appendChild(el('span', null, mmEsc(o.t)));
+    b.onclick = function(){ mmMenuClose(); o.fn(); };
+    box.appendChild(b);
+  });
+  $('#mm-act').classList.add('on');
+}
+function mmMenuClose(){ $('#mm-act').classList.remove('on'); }
+function mmSnack(msg, undo){
+  var s = $('#mm-snack'), vv = window.visualViewport;
+  /* 자판이 올라와 있으면 그 위에 띄운다 — 아니면 자판에 가려 안 보인다 */
+  var kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  s.style.bottom = mmOpen || kb ? 'calc(' + (kb + 18) + 'px + var(--safe-b))'
+                                : 'calc(var(--nav-h) + var(--safe-b) + 18px)';
+  $('#mm-snack-t').textContent = msg;
+  mmSnackFn = undo;
+  s.classList.add('on');
+  clearTimeout(mmSnackT); mmSnackT = setTimeout(mmSnackHide, 6000);
+}
+function mmSnackHide(){ clearTimeout(mmSnackT); $('#mm-snack').classList.remove('on'); mmSnackFn = null; }
+
+/* ── 메모 목록 ────────────────────────────────────────────────────── */
+function mmShowList(){
+  mmDrawList();
+  if(syncReady() && Date.now() - mmLast > 10000) mmSchedule(100);
+}
+function mmDrawList(){
+  var host = $('#mm-list'); if(!host) return;
+  var me = mmMe();
+  $('#mm-me').textContent = me < 0 ? '' : ('이 폰: ' + mmName(me));
+  host.innerHTML = '';
+  if(me < 0){
+    var c = el('div', 'card');
+    c.appendChild(el('h2', null, '이 폰은 누구 폰인가요?'));
+    c.appendChild(el('div', 'tiny muted', '체크 목록에 누가 적고 체크했는지<br>이름 첫 글자로 표시합니다.'));
+    var ch = el('div', 'chips'); ch.style.marginTop = '12px';
+    [0,1].forEach(function(w){
+      var b = el('button', null, mmEsc(mmName(w)));
+      b.onclick = function(){ mmSetMe(w); mmDrawList(); };
+      ch.appendChild(b);
+    });
+    c.appendChild(ch);
+    host.appendChild(c);
+  }
+  var tm = mmTouchedMap(), q = mmQ.trim().toLowerCase();
+  var notes = mmLive('notes').filter(function(n){
+    return !q || mmNoteText(n).toLowerCase().indexOf(q) >= 0;
+  }).sort(function(a, b){
+    if(!!a.pin !== !!b.pin) return a.pin ? -1 : 1;
+    return (tm[b.id] || 0) - (tm[a.id] || 0);
+  });
+  if(!notes.length){
+    host.appendChild(el('div', 'empty', q ? '찾는 메모가 없습니다.'
+      : '메모가 없습니다.<br>오른쪽 아래 ＋ 를 눌러 새 메모를 만드세요.'));
+  }
+  var pinned = notes.some(function(n){ return n.pin; }), headed = {};
+  notes.forEach(function(n){
+    var g = n.pin ? 'p' : 'o';
+    if(pinned && !headed[g]){ headed[g] = 1; host.appendChild(el('div', 'mm-grp', n.pin ? '📌 고정됨' : '메모')); }
+    var r = el('button', 'mm-row');
+    r.appendChild(el('div', 't' + ((n.title || '').trim() ? '' : ' none'), mmEsc((n.title || '').trim() || '제목 없음')));
+    var p = mmPreview(n);
+    if(p) r.appendChild(el('div', 'p', mmEsc(p)));
+    r.onclick = function(){ mmOpenNote(n.id); };
+    host.appendChild(r);
+  });
+  /* 지운 메모 — 되돌리기 줄을 놓쳤어도 다시 살릴 수 있게 */
+  var gone = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.auto; })
+    .sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); }).slice(0, 30);
+  if(gone.length && !q){
+    var lk = el('button', 'mm-link', '지운 메모 ' + gone.length + '개 ' + (mmShowDel ? '▾' : '›'));
+    lk.onclick = function(){ mmShowDel = !mmShowDel; mmDrawList(); };
+    host.appendChild(lk);
+    if(mmShowDel) gone.forEach(function(n){
+      var d = el('div', 'mm-delrow');
+      d.appendChild(el('div', 't', mmEsc((n.title || '').trim() || '제목 없음')));
+      var b = el('button', null, '되살리기');
+      b.onclick = function(){ n.deleted = false; mmTouch(n); mmSave(); toast('되살렸습니다'); mmDrawList(); };
+      d.appendChild(b);
+      host.appendChild(d);
+    });
+  }
+  host.appendChild(el('div', 'mm-sync', '')).id = 'mm-sync';
+  mmDrawStatus();
+}
+function mmDrawStatus(){
+  var s = $('#mm-sync'); if(!s) return;
+  s.classList.remove('bad');
+  if(!syncReady()){ s.innerHTML = '두 폰 맞추기가 꺼져 있어 이 폰에만 저장됩니다.<br>설정에서 동기화를 켜면 같이 맞춰집니다.'; return; }
+  if(mmBusy){ s.textContent = '메모를 맞추는 중…'; return; }
+  if(mmErr){ s.classList.add('bad'); s.innerHTML = '메모 맞추기 실패<br>' + mmEsc(mmErr).replace(/\n/g, '<br>'); return; }
+  s.textContent = mmLast ? '두 폰의 메모를 맞췄습니다' : '';
+}
+
+/* ── 새 메모 · 열기 · 닫기 ────────────────────────────────────────── */
+function mmNew(){
+  if(mmMe() < 0){ mmPickMe(mmNew); return; }
+  var now = Date.now();
+  var n = { id:uid(), title:'', pin:false, by:mmMe(), updated:now, deleted:false };
+  MM.notes.push(n);
+  mmNewBlock(n.id, 'text');
+  mmSave();
+  mmOpenNote(n.id);
+  $('#mm-title').focus();
+}
+function mmOpenNote(id){
+  if(mmMe() < 0){ mmPickMe(function(){ mmOpenNote(id); }); return; }
+  mmOpen = id;
+  mmSnackHide();
+  $('#mm-sheet').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  $('#mm-body').scrollTop = 0;
+  mmDrawEditor();
+}
+function mmCloseNote(){
+  var a = document.activeElement;
+  if(a && a.blur) a.blur();
+  mmFlush();
+  var n = mmOpen && mmGet('notes', mmOpen);
+  /* 아무것도 안 적고 나온 메모는 조용히 치운다(지운 메모 목록에도 안 보이게 auto 표시) */
+  if(n && !n.deleted && mmNoteEmpty(n)){ n.deleted = true; n.auto = true; mmTouch(n); mmSave(); }
+  mmOpen = null;
+  $('#mm-sheet').style.display = 'none';
+  document.body.style.overflow = '';
+  mmMenuClose();
+  mmDrawList();
+  if(syncReady()) mmSchedule(300);
+}
+function mmDrawEditor(){
+  var n = mmGet('notes', mmOpen);
+  if(!n){ mmCloseNote(); return; }
+  var ti = $('#mm-title');
+  if(document.activeElement !== ti) ti.value = n.title || '';
+  var pb = $('#mm-pin');
+  pb.textContent = n.pin ? '고정됨' : '고정';
+  pb.classList.toggle('on', !!n.pin);
+  var host = $('#mm-blocks');
+  host.innerHTML = '';
+  mmBlocksOf(n.id).forEach(function(b){ host.appendChild(mmBlockEl(b)); });
+  mmGrowAll(host);
+  mmRedrawLater = false;
+}
+/* 지금 무엇을 적고 있나 — 적는 중에는 상대 폰 것으로 화면을 다시 그리지 않는다(글자가 날아간다) */
+function mmEditing(){
+  var a = document.activeElement;
+  return !!(a && a !== document.body && $('#mm-sheet').contains(a) &&
+            (a.isContentEditable || a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+}
+
+/* ── 블록 ─────────────────────────────────────────────────────────── */
+function mmBlockEl(b){
+  var box = el('div', 'mm-blk'); box.dataset.id = b.id;
+  var hd = el('button', 'mm-handle', '⠿');
+  hd.setAttribute('aria-label', '끌어서 옮기기 · 눌러서 고르기');
+  mmDragInit(hd, box, b);
+  var body = el('div', 'mm-bbody');
+  if(b.type === 'text') mmTextBlock(b, body);
+  else if(b.type === 'check') mmCheckBlock(b, body);
+  else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 블록입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
+  box.appendChild(hd); box.appendChild(body);
+  return box;
+}
+function mmRedrawBlock(blockId){
+  var b = mmGet('blocks', blockId), old = $('#mm-blocks .mm-blk[data-id="' + blockId + '"]');
+  if(!b || !old) return null;
+  var nb = mmBlockEl(b);
+  old.parentNode.replaceChild(nb, old);
+  mmGrowAll(nb);
+  return nb;
+}
+function mmBlockMenu(b){
+  var bl = mmBlocksOf(b.noteId), i = bl.indexOf(b), opts = [];
+  if(i > 0) opts.push({ e:'▲', t:'위로 옮기기', fn:function(){ mmMoveBlock(b, i - 1); } });
+  if(i < bl.length - 1) opts.push({ e:'▼', t:'아래로 옮기기', fn:function(){ mmMoveBlock(b, i + 1); } });
+  opts.push({ e:'🗑', t:'이 블록 지우기', dan:true, fn:function(){ mmDelBlock(b); } });
+  mmMenu(b.type === 'check' ? '체크 목록' : b.type === 'text' ? '글' : '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
+}
+function mmMoveBlock(b, to){
+  var bl = mmBlocksOf(b.noteId).filter(function(x){ return x !== b; });
+  b.pos = mmPosBetween(to > 0 ? bl[to-1].pos : null, to < bl.length ? bl[to].pos : null);
+  b.posAt = Date.now();
+  mmRenum(mmBlocksOf(b.noteId));
+  mmSave();
+  mmDrawEditor();
+}
+function mmDelBlock(b){
+  b.deleted = true; mmTouch(b); mmSave();
+  var e = $('#mm-blocks .mm-blk[data-id="' + b.id + '"]');
+  if(e) e.remove();
+  mmSnack('블록을 지웠습니다', function(){ b.deleted = false; mmTouch(b); mmSave(); if(mmOpen === b.noteId) mmDrawEditor(); });
+}
+function mmAddBlockMenu(){
+  mmMenu('블록 넣기', [
+    { e:'📝', t:'글', fn:function(){ mmAddBlock('text'); } },
+    { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } }
+  ], '메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
+}
+function mmAddBlock(type){
+  var b = mmNewBlock(mmOpen, type), it = null;
+  if(type === 'check') it = mmMakeItem(b.id, 1, '');
+  mmSave();
+  var e = mmBlockEl(b);
+  $('#mm-blocks').appendChild(e);
+  mmGrowAll(e);
+  /* 고른 버튼을 누른 그 순간에 바로 커서를 넣어야 폰 자판이 올라온다 */
+  if(type === 'text'){ var ed = e.querySelector('.mm-text'); mmTextEdit(b, ed, null, null); }
+  if(it) mmFocusItem(e, it.id, 'end');
+  setTimeout(function(){ e.scrollIntoView({ block:'nearest' }); }, 60);
+}
+
+/* ── 끌어서 순서 바꾸기 ─────────────────────────────────────────────
+   ⠿ 를 누른 채 6px 넘게 움직이면 끌기, 그냥 떼면 고르기 판.
+   끄는 동안 블록을 손가락 아래에 두고, 다른 블록의 가운데를 지나면 자리를 바꾼다. */
+function mmDragInit(hd, box, b){
+  var st = null;
+  /* 손가락 움직임은 화면 전체(window)에서 받는다 — 손잡이에서만 받으면 블록이 자리를
+     바꾸는 순간 손가락을 놓친다(시험에서 끌기가 안 끝나던 원인). */
+  function move(e){
+    if(!st || e.pointerId !== st.id) return;
+    st.y = e.clientY;
+    if(!st.drag){
+      if(Math.abs(e.clientY - st.y0) < 6) return;
+      mmDragStart(st);
+    }
+    e.preventDefault();
+    mmDragLayout(st);
+  }
+  function end(e){
+    if(!st || e.pointerId !== st.id) return;
+    var s = st; st = null;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    if(s.drag) mmDragEnd(s, b);
+    else if(e.type === 'pointerup') mmBlockMenu(b);
+  }
+  hd.addEventListener('pointerdown', function(e){
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    st = { y0:e.clientY, y:e.clientY, id:e.pointerId, drag:false, box:box };
+    try{ hd.setPointerCapture(e.pointerId); }catch(x){}
+    window.addEventListener('pointermove', move, { passive:false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  });
+}
+function mmDragStart(st){
+  var a = document.activeElement;
+  if(a && a.blur && a !== document.body) a.blur();
+  st.drag = true;
+  st.host = st.box.parentNode;
+  st.scroller = $('#mm-body');
+  st.before = st.box.nextElementSibling;
+  st.grab = st.y - st.box.getBoundingClientRect().top;
+  st.box.classList.add('drag');
+  document.body.classList.add('mm-nosel');
+  (function tick(){
+    if(!st.drag) return;
+    var r = st.scroller.getBoundingClientRect(), d = 0;
+    if(st.y < r.top + 70) d = -9; else if(st.y > r.bottom - 70) d = 9;
+    if(d){ st.scroller.scrollTop += d; mmDragLayout(st); }
+    requestAnimationFrame(tick);
+  })();
+}
+function mmDragLayout(st){
+  var box = st.box, host = st.host, sibs = [], i, at;
+  Array.prototype.forEach.call(host.children, function(c){ if(c !== box) sibs.push(c); });
+  for(at = 0; at < sibs.length; at++){
+    var r = sibs[at].getBoundingClientRect();
+    if(st.y < r.top + r.height / 2) break;
+  }
+  /* 끄는 블록 자체는 그 자리에 두고 **주변 블록을 옮긴다** — 끄는 블록을 떼었다 붙이면
+     폰이 그 블록에 걸린 손가락을 놓친다. */
+  var want = sibs.slice(); want.splice(at, 0, box);
+  var same = want.every(function(c, k){ return host.children[k] === c; });
+  if(!same){
+    var bi = want.indexOf(box), prev = box;
+    for(i = 0; i < bi; i++) host.insertBefore(want[i], box);
+    for(i = bi + 1; i < want.length; i++){ host.insertBefore(want[i], prev.nextSibling); prev = want[i]; }
+  }
+  box.style.transform = 'none';
+  var nat = box.getBoundingClientRect().top;
+  box.style.transform = 'translateY(' + (st.y - st.grab - nat) + 'px)';
+}
+function mmDragEnd(st, b){
+  st.drag = false;
+  st.box.classList.remove('drag');
+  st.box.style.transform = '';
+  document.body.classList.remove('mm-nosel');
+  if(st.box.nextElementSibling === st.before) return;      /* 제자리 */
+  var pv = st.box.previousElementSibling, nx = st.box.nextElementSibling;
+  var pb = pv && mmGet('blocks', pv.dataset.id), nb = nx && mmGet('blocks', nx.dataset.id);
+  b.pos = mmPosBetween(pb ? pb.pos : null, nb ? nb.pos : null);
+  b.posAt = Date.now();
+  mmRenum(mmBlocksOf(b.noteId));
+  mmSave();
+}
+
+/* ── 글 블록 ───────────────────────────────────────────────────────
+   평소에는 「보기」 상태 — 글 속 인터넷 주소를 누르면 열린다.
+   주소가 아닌 곳을 누르면 그 자리에 커서가 들어가며 고치기 상태가 된다.
+   (늘 고치기 상태로 두면 주소를 눌러도 커서만 들어가고 안 열린다) */
+function mmTextBlock(b, body){
+  var tb = el('div', 'mm-tb');
+  [['h','제목'], ['b','굵게'], ['m','형광펜']].forEach(function(x){
+    var k = el('button', null, x[1]); k.dataset.k = x[0];
+    k.onclick = function(){ mmTextCmd(ed, tb, x[0]); };
+    tb.appendChild(k);
+  });
+  /* 단추를 눌러도 글 칸의 커서·선택이 풀리지 않게 */
+  tb.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  tb.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+  var ed = el('div', 'mm-text');
+  ed.setAttribute('data-ph', '글을 적으세요');
+  ed.innerHTML = mmLinkHtml(b.data && b.data.html);
+  ed.addEventListener('click', function(e){
+    if(ed.isContentEditable) return;
+    if(e.target && e.target.closest && e.target.closest('a')) return;   /* 주소는 그대로 열린다 */
+    mmTextEdit(b, ed, e.clientX, e.clientY);
+  });
+  ed.addEventListener('input', function(){
+    if(!b.data) b.data = {};
+    b.data.html = mmClean(ed.innerHTML);
+    mmTouch(b); mmSaveSoon();
+  });
+  ed.addEventListener('paste', function(e){
+    var cd = e.clipboardData || window.clipboardData, t = cd && cd.getData('text/plain');
+    if(t == null) return;
+    e.preventDefault();                       /* 다른 곳의 글꼴·색은 버리고 글자만 */
+    document.execCommand('insertText', false, t);
+  });
+  ed.addEventListener('blur', function(){
+    setTimeout(function(){ if(document.activeElement !== ed) mmTextDone(b, ed, tb); }, 150);
+  });
+  body.appendChild(tb);
+  body.appendChild(ed);
+}
+function mmTextEdit(b, ed, x, y){
+  var tb = ed.previousElementSibling;
+  ed.innerHTML = mmEditHtml(b.data && b.data.html);
+  ed.contentEditable = 'true';
+  if(tb) tb.classList.add('on');
+  ed.focus();
+  var r = null;
+  if(x != null){
+    if(document.caretRangeFromPoint) r = document.caretRangeFromPoint(x, y);
+    else if(document.caretPositionFromPoint){
+      var p = document.caretPositionFromPoint(x, y);
+      if(p){ r = document.createRange(); r.setStart(p.offsetNode, p.offset); r.collapse(true); }
+    }
+  }
+  if(!r || !ed.contains(r.startContainer)){ r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); }
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  mmSelEd = ed; mmSelRange = r.cloneRange();
+  mmTbState(ed);
+}
+function mmTextDone(b, ed, tb){
+  if(!ed.isContentEditable) return;
+  ed.contentEditable = 'false';
+  tb.classList.remove('on');
+  ed.innerHTML = mmLinkHtml(b.data && b.data.html);
+  if(mmSelEd === ed){ mmSelEd = null; mmSelRange = null; }
+  mmFlush();
+  mmLaterRedraw();
+}
+function mmTextCmd(ed, tb, k){
+  if(!ed.isContentEditable) return;
+  if(document.activeElement !== ed) ed.focus();
+  if(mmSelEd === ed && mmSelRange){ var s = window.getSelection(); s.removeAllRanges(); s.addRange(mmSelRange); }
+  if(k === 'b'){
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand('bold');
+  }else if(k === 'h'){
+    var cur = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '');
+    document.execCommand('formatBlock', false, cur === 'h3' ? '<div>' : '<h3>');
+  }else if(k === 'm'){
+    var on = /255,\s*210,\s*0/.test(String(document.queryCommandValue('backColor')));
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand('backColor', false, on ? 'transparent' : MM_HL);
+    document.execCommand('styleWithCSS', false, false);
+  }
+  ed.dispatchEvent(new Event('input'));
+  mmTbState(ed);
+}
+function mmTbState(ed){
+  var tb = ed && ed.previousElementSibling;
+  if(!tb || !tb.classList.contains('mm-tb')) return;
+  var st = {};
+  try{
+    st.b = document.queryCommandState('bold');
+    st.h = String(document.queryCommandValue('formatBlock') || '').toLowerCase().replace(/[<>]/g, '') === 'h3';
+    st.m = /255,\s*210,\s*0/.test(String(document.queryCommandValue('backColor')));
+  }catch(e){}
+  Array.prototype.forEach.call(tb.children, function(k){ k.classList.toggle('on', !!st[k.dataset.k]); });
+}
+/* 커서·선택이 바뀔 때마다 기억해 둔다 — 단추를 누르는 사이 폰이 선택을 풀어도 되살린다 */
+function mmSelChange(){
+  var s = window.getSelection();
+  if(!s || !s.rangeCount) return;
+  var r = s.getRangeAt(0), n = r.startContainer;
+  var e = n && (n.nodeType === 1 ? n : n.parentNode);
+  var ed = e && e.closest ? e.closest('.mm-text') : null;
+  if(!ed || !ed.isContentEditable) return;
+  mmSelEd = ed; mmSelRange = r.cloneRange();
+  mmTbState(ed);
+}
+
+/* ── 체크 목록 블록 ────────────────────────────────────────────────
+   안 한 것은 위, 한 것은 아래 「완료 n개」로 접힌다(누르면 펼침).
+   줄마다 적은 사람 · 체크한 사람의 이름 첫 글자, 줄 밑에 덧글 한 줄.
+   여러 줄을 붙여 넣거나 줄바꿈을 치면 줄마다 따로 항목이 된다. */
+function mmCheckBlock(b, body){
+  var all = mmItemsOf(b.id);
+  var todo = all.filter(function(i){ return !i.done; }), done = all.filter(function(i){ return i.done; });
+  var list = el('div', 'mm-items');
+  todo.forEach(function(it){ list.appendChild(mmItemRow(b, it)); });
+  body.appendChild(list);
+  var add = el('button', 'mm-additem', '＋ 항목 추가');
+  add.onclick = function(){
+    var its = mmItemsOf(b.id);
+    var it = mmMakeItem(b.id, mmPosBetween(its.length ? its[its.length-1].pos : null, null), '');
+    mmSave();
+    list.appendChild(mmItemRow(b, it));
+    mmFocusItem(list, it.id, 'end');
+  };
+  body.appendChild(add);
+  if(done.length){
+    var open = !!mmDoneOpen[b.id];
+    var hd = el('button', 'mm-donehd', '완료 ' + done.length + '개 ' + (open ? '▾' : '▸'));
+    hd.onclick = function(){ mmDoneOpen[b.id] = !open; mmRedrawBlock(b.id); };
+    body.appendChild(hd);
+    if(open){
+      var dl = el('div', 'mm-items');
+      done.forEach(function(it){ dl.appendChild(mmItemRow(b, it)); });
+      body.appendChild(dl);
+    }
+  }
+}
+function mmWho(w, cls){
+  if(w !== 0 && w !== 1) return null;
+  var s = el('span', 'mm-who w' + w + (cls ? ' ' + cls : ''), mmEsc(mmInit(w)));
+  s.title = mmName(w) + (cls === 'chk' ? ' 체크' : ' 적음');
+  return s;
+}
+function mmItemRow(b, it){
+  var row = el('div', 'mm-item' + (it.done ? ' done' : '')); row.dataset.id = it.id;
+  var cb = el('button', 'mm-cb', it.done ? '✓' : '');
+  cb.setAttribute('aria-label', it.done ? '체크 풀기' : '체크');
+  cb.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  cb.onclick = function(){ mmToggleItem(b, it, row, cb); };
+  var mid = el('div', 'mm-imid');
+  var ta = el('textarea', 'mm-itxt'); ta.rows = 1; ta.value = it.text || ''; ta.placeholder = '항목';
+  ta.addEventListener('input', function(){ mmItemInput(b, it, ta, row); });
+  ta.addEventListener('paste', function(){ mmPasting = true; setTimeout(function(){ mmPasting = false; }, 0); });
+  ta.addEventListener('keydown', function(e){
+    /* 빈 줄에서 지우기를 한 번 더 누르면 그 줄을 없애고 윗줄로 */
+    if(e.key === 'Backspace' && !ta.value){
+      e.preventDefault();
+      var pv = row.previousElementSibling, pta = pv && pv.querySelector('.mm-itxt');
+      if(pta){ pta.focus(); pta.setSelectionRange(pta.value.length, pta.value.length); }
+      it.deleted = true; mmTouch(it); mmSave();
+      row.remove();
+    }
+  });
+  ta.addEventListener('focus', function(){ row.classList.add('focus'); });
+  ta.addEventListener('blur', function(){ setTimeout(function(){ mmItemBlur(it, row); }, 150); });
+  mid.appendChild(ta);
+  var nt = el('input', 'mm-inote'); nt.placeholder = '덧글'; nt.value = it.note || ''; nt.maxLength = 120;
+  if(!it.note) nt.style.display = 'none';
+  nt.addEventListener('input', function(){ it.note = nt.value; mmTouch(it); mmSaveSoon(); an.classList.toggle('can', !nt.value); });
+  nt.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); nt.blur(); } });
+  nt.addEventListener('focus', function(){ row.classList.add('focus'); });
+  nt.addEventListener('blur', function(){
+    if(!nt.value.trim()){ nt.value = ''; nt.style.display = 'none'; if(it.note){ it.note = ''; mmTouch(it); mmSaveSoon(); } }
+    setTimeout(function(){ mmItemBlur(it, row); }, 150);
+  });
+  var an = el('button', 'mm-addnote' + (it.note ? '' : ' can'), '＋ 덧글');
+  an.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  an.onclick = function(){ nt.style.display = ''; an.classList.remove('can'); nt.focus(); };
+  mid.appendChild(nt); mid.appendChild(an);
+  var whos = el('div', 'mm-whos'), w1 = mmWho(it.by, ''), w2 = it.done ? mmWho(it.doneBy, 'chk') : null;
+  if(w1) whos.appendChild(w1);
+  if(w2) whos.appendChild(w2);
+  var del = el('button', 'mm-idel', '✕'); del.setAttribute('aria-label', '이 줄 지우기');
+  del.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  del.onclick = function(){
+    it.deleted = true; mmTouch(it); mmSave();
+    row.remove();
+    mmSnack('항목을 지웠습니다', function(){ it.deleted = false; mmTouch(it); mmSave(); mmRedrawBlock(b.id); });
+  };
+  row.appendChild(cb); row.appendChild(mid); row.appendChild(whos); row.appendChild(del);
+  return row;
+}
+/* 줄에서 손을 뗐을 때 — 아무것도 안 적은 줄은 치운다 */
+function mmItemBlur(it, row){
+  if(row.contains(document.activeElement)) return;
+  row.classList.remove('focus');
+  if(!it.deleted && !(it.text || '').trim() && !(it.note || '').trim() && row.parentNode){
+    it.deleted = true; mmTouch(it); mmSave();
+    row.remove();
+  }
+  mmLaterRedraw();
+}
+function mmStripBullet(s){
+  var re = /^\s*(?:[-*•·◦▪‣⁃–]|\[\s?[xXvV✓✔]?\s?\]|[☐☑✅✔□■◻◼]|\d{1,3}[.)])\s+/;
+  s = String(s).replace(re, '');
+  return s.replace(re, '').trim();
+}
+function mmItemInput(b, it, ta, row){
+  var v = ta.value;
+  if(!/[\r\n]/.test(v)){ it.text = v; mmTouch(it); mmSaveSoon(); mmGrow(ta); return; }
+  /* 줄바꿈이 들어왔다 — 자판의 줄바꿈이든 여러 줄 붙여 넣기든 같은 길로 처리한다.
+     (한글 자판은 줄바꿈 키 신호가 폰마다 달라서, 키를 잡는 것보다 이게 확실하다) */
+  var pasted = mmPasting; mmPasting = false;
+  var parts = v.replace(/\r\n?/g, '\n').split('\n');
+  var first = parts.shift(), rest = parts;
+  if(pasted){
+    if(!(it.text || '').trim()) first = mmStripBullet(first);
+    rest = rest.map(mmStripBullet).filter(function(s){ return s; });
+  }else if(!first.trim() && rest.length === 1 && !rest[0]){
+    ta.value = ''; ta.blur(); return;                      /* 빈 줄에서 줄바꿈 = 다 적었다 */
+  }
+  ta.value = first; it.text = first; mmTouch(it); mmGrow(ta);
+  if(!rest.length){ mmSave(); return; }
+  if(it.done){                                             /* 한 것 줄에서 줄바꿈 — 드문 경우라 통째로 다시 그린다 */
+    mmInsertAfter(b, it, rest); mmSave();
+    var nb = mmRedrawBlock(b.id), lastId = mmItemsOf(b.id).filter(function(x){ return !x.done; }).pop();
+    if(nb && lastId) mmFocusItem(nb, lastId.id, 'end');
+    return;
+  }
+  var made = mmInsertAfter(b, it, rest);
+  mmSave();
+  var at = row, lastTa = null;
+  made.forEach(function(ni){
+    var r = mmItemRow(b, ni);
+    at.parentNode.insertBefore(r, at.nextSibling);
+    at = r; lastTa = r.querySelector('.mm-itxt');
+    mmGrow(lastTa);
+  });
+  /* 새 줄로 바로 커서를 옮긴다(옛 줄은 지우지 않고 둔 채로 옮겨야 폰 자판이 안 내려간다) */
+  if(lastTa){
+    lastTa.focus();
+    var p = pasted ? lastTa.value.length : 0;
+    lastTa.setSelectionRange(p, p);
+  }
+}
+function mmInsertAfter(b, it, texts){
+  var all = mmItemsOf(b.id);
+  mmRenum(all);
+  var i = all.indexOf(it), next = all[i + 1], lo = it.pos, hi = next ? next.pos : null, made = [];
+  texts.forEach(function(t){
+    var p = mmPosBetween(lo, hi);
+    made.push(mmMakeItem(b.id, p, t));
+    lo = p;
+  });
+  return made;
+}
+function mmToggleItem(b, it, row, cb){
+  it.done = !it.done;
+  it.doneBy = it.done ? mmMe() : -1;
+  mmTouch(it); mmSave();
+  row.classList.toggle('done', it.done);
+  cb.textContent = it.done ? '✓' : '';
+  /* 줄이 그어지는 걸 잠깐 보여 주고 아래(완료)로 내린다 */
+  setTimeout(function(){
+    if(mmOpen !== b.noteId) return;
+    var a = document.activeElement, keep = a && a.classList && a.classList.contains('mm-itxt') && a.closest('.mm-item');
+    var keepId = keep && keep.dataset.id;
+    var nb = mmRedrawBlock(b.id);
+    if(nb && keepId && keepId !== it.id) mmFocusItem(nb, keepId, 'end');
+  }, it.done ? 380 : 0);
+}
+function mmFocusItem(scope, id, where){
+  var r = scope.querySelector('.mm-item[data-id="' + id + '"] .mm-itxt');
+  if(!r) return;
+  r.focus();
+  var p = where === 'start' ? 0 : r.value.length;
+  r.setSelectionRange(p, p);
+}
+function mmGrow(ta){
+  if(!ta) return;
+  ta.style.height = 'auto';
+  var h = ta.scrollHeight;
+  ta.style.height = (h > 0 ? h : 38) + 'px';
+}
+function mmGrowAll(scope){ Array.prototype.forEach.call(scope.querySelectorAll('.mm-itxt'), mmGrow); }
+/* 상대 폰 것을 받아 왔는데 그때 적고 있었으면 — 손을 뗀 다음 다시 그린다 */
+function mmLaterRedraw(){
+  if(!mmRedrawLater || !mmOpen) return;
+  setTimeout(function(){ if(mmRedrawLater && mmOpen && !mmEditing()) mmDrawEditor(); }, 200);
+}
+
+/* ── 창고(ourmemo.json)와 주고받기 — 가계부 맞추기와 같은 열쇠 · 같은 저장소 ── */
+/* 남의 것(theirs)을 내 것(mine)에 합친다. 배열이면 이름을 몰라도 다 합친다. */
+function mmMerge(mine, theirs){
+  var rep = { added:0, changed:0 };
+  if(!theirs || typeof theirs !== 'object') return rep;
+  Object.keys(theirs).forEach(function(k){
+    var tl = theirs[k];
+    if(!Array.isArray(tl)) return;
+    var ml = Array.isArray(mine[k]) ? mine[k] : (mine[k] = []);
+    var at = {}, i;
+    for(i = 0; i < ml.length; i++) if(ml[i] && ml[i].id) at[ml[i].id] = i;
+    tl.forEach(function(tr){
+      if(!tr || !tr.id) return;
+      var j = at[tr.id];
+      if(j === undefined){ at[tr.id] = ml.length; ml.push(JSON.parse(JSON.stringify(tr))); rep.added++; return; }
+      var m = ml[j], before = JSON.stringify(m);
+      var base = (+tr.updated || 0) > (+m.updated || 0) ? tr : m;
+      var posSrc = (+tr.posAt || 0) > (+m.posAt || 0) ? tr : m;
+      var merged = JSON.parse(JSON.stringify(base));
+      if(('pos' in tr) && ('pos' in m)){ merged.pos = posSrc.pos; merged.posAt = posSrc.posAt; }
+      if(JSON.stringify(merged) === before) return;
+      /* 🚨 줄을 통째로 갈아 끼우지 않고 **그 자리에서** 고친다 — 열려 있는 화면이 그 줄을
+            붙잡고 있어서, 갈아 끼우면 이후에 친 글자가 엉뚱한 곳에 들어간다. */
+      Object.keys(m).forEach(function(key){ delete m[key]; });
+      Object.keys(merged).forEach(function(key){ m[key] = merged[key]; });
+      rep.changed++;
+    });
+  });
+  if((+theirs.v || 0) > (+mine.v || 0)) mine.v = +theirs.v;
+  return rep;
+}
+function mmPull(){
+  return ghApi('/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_FILE).then(function(r){
+    if(r.status === 404) return { fresh:true };
+    if(!r.ok) return { err: syncErrMsg(r) };
+    var j;
+    try{ j = JSON.parse(b64dec((r.body && r.body.content) || '')); }
+    catch(e){ return { err:'메모 창고 내용을 읽지 못했습니다.' }; }
+    return { data:j, sha:r.body.sha };
+  });
+}
+function mmPush(sha){
+  var body = { message:'메모 ' + todayStr(), content: b64enc(JSON.stringify(MM)) };
+  if(sha) body.sha = sha;
+  return ghApi('/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_FILE,
+               { method:'PUT', body:body });
+}
+function mmHasRows(){
+  return Object.keys(MM).some(function(k){ return Array.isArray(MM[k]) && MM[k].length; });
+}
+function mmSyncNow(){
+  if(!syncReady()) return Promise.resolve({ off:true });
+  if(mmBusy){ mmAgain = true; return Promise.resolve({ skip:true }); }
+  mmFlush();
+  mmBusy = true; mmDrawStatus();
+  var tries = 0, got = false;
+  function round(){
+    tries++;
+    return mmPull().then(function(p){
+      if(p.err) return { err:p.err };
+      if(p.data){
+        var rep = mmMerge(MM, p.data);
+        mmNorm();
+        if(rep.added || rep.changed){ got = true; mmStore(); }
+      }
+      var out = JSON.stringify(MM);
+      /* 올릴 것이 창고와 똑같으면 안 올린다 — 맞출 때마다 기록이 쌓이지 않게 */
+      if((p.data && JSON.stringify(p.data) === out) || (p.fresh && !mmHasRows())){ mmShape = out; return {}; }
+      return mmPush(p.sha).then(function(w){
+        if(w.status === 409 || w.status === 422){
+          if(tries < 4) return round();
+          return { err:'상대 폰이 계속 올리고 있습니다.\n조금 뒤에 다시 맞춰집니다.' };
+        }
+        if(!w.ok) return { err: syncErrMsg(w) };
+        mmShape = out;
+        return {};
+      });
+    });
+  }
+  function end(r){
+    mmBusy = false;
+    mmErr = (r && r.err) || '';
+    if(!mmErr) mmLast = Date.now();
+    if(got) mmAfterRemote();
+    mmDrawStatus();
+    if(mmAgain){ mmAgain = false; mmSchedule(400); }
+    return r;
+  }
+  return round().then(end)['catch'](function(){
+    return end({ err:'인터넷에 닿지 못했습니다.\n다음에 저절로 다시 맞춥니다.' });
+  });
+}
+/* 받아 온 것으로 화면을 새로 그린다. 적는 중이면 손을 뗀 뒤로 미룬다. */
+function mmAfterRemote(){
+  if(mmOpen){
+    var n = mmGet('notes', mmOpen);
+    if(!n || n.deleted){ toast('다른 폰에서 이 메모를 지웠습니다'); mmCloseNote(); return; }
+    if(mmEditing() || $('#mm-blocks .mm-blk.drag')){
+      mmRedrawLater = true;
+      /* 제목은 지금 적는 칸이 아니면 바로 바꿔 둔다 — 블록은 손을 뗀 뒤 다시 그린다 */
+      var ti = $('#mm-title');
+      if(document.activeElement !== ti) ti.value = n.title || '';
+    }
+    else mmDrawEditor();
+  }
+  if(curPage === 'memo') mmDrawList();
+}
+function mmSchedule(ms){
+  if(!syncReady()) return;
+  clearTimeout(mmT);
+  mmT = setTimeout(function(){ mmT = null; mmSyncNow(); }, ms || 4000);
+}
+function mmOnSave(){
+  if(!syncReady()) return;
+  var cur = JSON.stringify(MM);
+  if(mmShape === cur) return;
+  mmShape = cur;
+  mmSchedule();
+}
+
+/* ── 켜기 ─────────────────────────────────────────────────────────── */
+function memoBoot(){
+  mmLoad();
+  $('#mm-q').addEventListener('input', function(){ mmQ = this.value; mmDrawList(); });
+  $('#mm-me').onclick = function(){ mmPickMe(); };
+  $('#mm-back').onclick = mmCloseNote;
+  $('#mm-pin').onclick = function(){
+    var n = mmGet('notes', mmOpen); if(!n) return;
+    n.pin = !n.pin; mmTouch(n); mmSave();
+    this.textContent = n.pin ? '고정됨' : '고정';
+    this.classList.toggle('on', n.pin);
+    toast(n.pin ? '목록 맨 위에 고정했습니다' : '고정을 풀었습니다');
+  };
+  $('#mm-del').onclick = function(){
+    var n = mmGet('notes', mmOpen); if(!n) return;
+    var empty = mmNoteEmpty(n);
+    n.deleted = true; mmTouch(n); mmSave();
+    mmCloseNote();
+    if(!empty) mmSnack('메모를 지웠습니다', function(){ n.deleted = false; mmTouch(n); mmSave(); mmDrawList(); });
+  };
+  var ti = $('#mm-title');
+  ti.addEventListener('input', function(){
+    var n = mmGet('notes', mmOpen); if(!n) return;
+    n.title = ti.value; mmTouch(n); mmSaveSoon();
+  });
+  ti.addEventListener('keydown', function(e){
+    if(e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    var first = $('#mm-blocks .mm-blk');
+    var ed = first && first.querySelector('.mm-text'), t1 = first && first.querySelector('.mm-itxt');
+    var b = first && mmGet('blocks', first.dataset.id);
+    if(ed && b) mmTextEdit(b, ed, null, null);
+    else if(t1){ t1.focus(); }
+    else ti.blur();
+  });
+  ti.addEventListener('blur', function(){ mmLaterRedraw(); });
+  $('#mm-addblk').onclick = mmAddBlockMenu;
+  $('#mm-act-x').onclick = mmMenuClose;
+  $('#mm-act').addEventListener('click', function(e){ if(e.target === this) mmMenuClose(); });
+  $('#mm-snack-u').onclick = function(){ var f = mmSnackFn; mmSnackHide(); if(f) f(); };
+  document.addEventListener('selectionchange', mmSelChange);
+  /* 다른 앱으로 나갈 때는 기다리지 않고 바로 올린다. 돌아오면 받아 온다(30초에 한 번까지). */
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'hidden'){
+      mmFlush();
+      if(mmT){ clearTimeout(mmT); mmT = null; mmSyncNow(); }
+      return;
+    }
+    if(syncReady() && Date.now() - mmLast > 30000) mmSyncNow();
+  });
+  if(syncReady()) setTimeout(mmSyncNow, 1500);   /* 가계부 맞추기가 먼저 돌게 조금 뒤에 */
+}
+
+/* ============================================================================
    15. 시작
    ============================================================================ */
 load();
@@ -7986,6 +9141,8 @@ document.addEventListener('visibilitychange', onAppVisible);
 window.addEventListener('pageshow', function(e){ if(e.persisted) onAppVisible(); });
 /* 통장·카드가 하나도 없고 아직 「다 했어요」를 안 눌렀으면 안내부터 띄운다. */
 if(guideNeeded()) openGuide();
+/* 메모는 가계부가 다 뜬 다음에 켠다. 메모 쪽에서 무슨 일이 나도 가계부는 이미 떠 있다. */
+try{ memoBoot(); }catch(e){ console.error(e); }
 </script>
 </body>
 </html>
