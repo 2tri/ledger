@@ -595,14 +595,17 @@ input.mm-inote:focus{outline:none}
 /* 표 — 칸마다 글 칸(textarea). 열은 같은 너비, 많으면 표만 옆으로 밀어 본다. */
 .mm-tblw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:7px 0 6px;padding-bottom:2px}
 .mm-tbl{border-collapse:collapse;table-layout:fixed}
-.mm-tbl td{border:1px solid var(--line);padding:0;vertical-align:top;background:var(--card);cursor:text}
+.mm-tbl td{border:1px solid var(--line);padding:0;vertical-align:middle;background:var(--card);cursor:text}
 /* 커서가 있는 칸은 파란 테두리, 그 행 · 열은 옅게 — 「행 지우기 · 열 지우기」가 어디를 지우는지 보이게 */
 .mm-tbl td.mm-cr,.mm-tbl td.mm-cc{background:var(--line2)}
 .mm-tbl td.mm-cur{box-shadow:inset 0 0 0 2px var(--accent)}
 textarea.mm-cell{display:block;width:100%;border:none;background:transparent;border-radius:0;
   padding:8px 9px;font-size:16px;line-height:1.45;resize:none;overflow:hidden;min-height:39px;height:39px;
-  letter-spacing:-.3px;word-break:keep-all;overflow-wrap:anywhere}
+  letter-spacing:-.3px;word-break:keep-all;overflow-wrap:anywhere;text-align:center}
 textarea.mm-cell:focus{outline:none}
+/* 정렬: 칸은 가로 · 세로 가운데. 세 줄 넘는 칸이 있는 열만 왼쪽 정렬(mmTblAlign).
+   2026-12-11 사용자 의견 — 가운데가 보기 좋은데 긴 글은 가운데면 이상하다, 칸마다 고르긴 귀찮다. */
+.mm-tbl td.mm-left textarea.mm-cell{text-align:left}
 .mm-ttb{flex-wrap:wrap}
 .mm-ttb button{padding:7px 9px}
 .mm-ttb button.dan{color:var(--minus)}
@@ -1523,7 +1526,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-11 14:40';
+var APP_TOUCHED = '12-11 14:45';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8964,7 +8967,10 @@ function mmGrow(ta){
   var h = ta.scrollHeight;
   ta.style.height = (h > 0 ? h : 38) + 'px';
 }
-function mmGrowAll(scope){ Array.prototype.forEach.call(scope.querySelectorAll('.mm-itxt, .mm-cell'), mmGrow); }
+function mmGrowAll(scope){
+  Array.prototype.forEach.call(scope.querySelectorAll('.mm-itxt, .mm-cell'), mmGrow);
+  Array.prototype.forEach.call(scope.querySelectorAll('.mm-tbl'), mmTblAlign);   /* 높이가 정해져야 줄 수를 안다 */
+}
 /* 상대 폰 것을 받아 왔는데 그때 적고 있었으면 — 손을 뗀 다음 다시 그린다 */
 function mmLaterRedraw(){
   if(!mmRedrawLater || !mmOpen) return;
@@ -9014,6 +9020,24 @@ function mmTsv(s){
   }
   endCell();
   return rows;
+}
+/* 열마다 정렬을 정한다 — 어느 칸이든 세 줄 이상으로 늘어난 열은 그 열 전체를 왼쪽 정렬.
+   (긴 글을 가운데에 두면 줄 첫머리가 들쭉날쭉해서 읽기 어렵다. 두 줄까지는 가운데가 보기 좋다)
+   글자 수가 아니라 실제 줄 수로 본다 — 열이 많아 칸이 좁아지면 같은 글도 줄이 늘기 때문. */
+function mmTblAlign(tbl){
+  var body = tbl && tbl.tBodies[0];
+  if(!body || !body.rows.length) return;
+  var first = body.rows[0].cells[0] && body.rows[0].cells[0].firstChild;
+  if(!first || !first.offsetHeight) return;                  /* 아직 화면에 안 붙었다 — 붙은 뒤 다시 부른다 */
+  var cs = getComputedStyle(first), lh = parseFloat(cs.lineHeight) || 23;
+  var limit = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + lh * 2.5;
+  var long = {};
+  Array.prototype.forEach.call(body.rows, function(tr){
+    Array.prototype.forEach.call(tr.cells, function(td, c){ if(td.firstChild.offsetHeight > limit) long[c] = true; });
+  });
+  Array.prototype.forEach.call(body.rows, function(tr){
+    Array.prototype.forEach.call(tr.cells, function(td, c){ td.classList.toggle('mm-left', !!long[c]); });
+  });
 }
 function mmTableBlock(b, body){
   var tb = el('div', 'mm-tb mm-ttb'), wrap = el('div', 'mm-tblw'), tbl = null, cur = null;
@@ -9091,6 +9115,7 @@ function mmTableBlock(b, body){
   wrap.addEventListener('input', function(e){
     if(!e.target.classList.contains('mm-cell')) return;
     mmGrow(e.target);
+    mmTblAlign(tbl);
     put(read()); mmSaveSoon();
   });
   wrap.addEventListener('focusin', function(e){
