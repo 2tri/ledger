@@ -1044,6 +1044,13 @@ textarea.mm-cell:focus{outline:none}
       </div>
     </div>
 
+    <!-- 🆕 2026-12-11 — 얼마나 찼나. 숫자를 늘어놓으면 알아보기 어렵다는 사용자 의견으로
+         막대 하나 + 「넉넉함 / 절반 넘음 / 거의 참」 한 마디로 보여 준다. 채우는 곳: drawStore() -->
+    <div class="card">
+      <h2>저장 공간</h2>
+      <div id="s-store"></div>
+    </div>
+
     <div class="card">
       <h2>정리</h2>
       <button class="btn dan" id="s-wipe">모든 데이터 지우기</button>
@@ -1576,7 +1583,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-11 15:08';
+var APP_TOUCHED = '12-11 21:34';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -1740,16 +1747,35 @@ function syncFindRepo(){
   });
 }
 
+/* 창고 파일의 글 내용. 🆕 2026-12-11
+   GitHub 은 1MB 가 넘는 파일은 이 길(ghApi, 내용이 base64 로 옴)로 **내용을 비워서** 준다
+   (content 가 빈 글자, encoding 이 "none"). 예전에는 그걸 「깨진 파일」로 읽어서 1MB 가 넘는 순간
+   두 폰 맞추기가 멈추고 「백업으로 되살리라」는 틀린 안내가 떴다.
+   ➡️ 내용이 비어 있고 크기가 0 이 아니면 **원본 그대로 받는 길(raw)** 로 다시 받는다(100MB 까지).
+   sha 는 처음 받은 것을 쓴다 — 그 사이 상대 폰이 올렸으면 올리기가 거절(409)되어 다시 맞추므로 안전하다.
+   못 읽으면 null. */
+function ghFileText(path, body){
+  try{ if(body && body.content) return Promise.resolve(b64dec(body.content)); }
+  catch(e){ return Promise.resolve(null); }
+  if(!body || !(+body.size > 0)) return Promise.resolve(null);
+  return fetch('https://api.github.com' + path, { cache:'no-store', headers:{
+    'Authorization': 'Bearer ' + syncCfg.token,
+    'Accept': 'application/vnd.github.raw+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  } }).then(function(w){ return w.ok ? w.text() : null; })['catch'](function(){ return null; });
+}
 function syncPull(){
-  return ghApi('/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/contents/'+SYNC_FILE).then(function(r){
+  var path = '/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/contents/'+SYNC_FILE;
+  return ghApi(path).then(function(r){
     if(r.status === 404) return { fresh:true };            /* 창고가 아직 비어 있다 */
     if(!r.ok) return { err: syncErrMsg(r) };
-    var txt, j;
-    try{ txt = b64dec((r.body && r.body.content) || ''); }
-    catch(e){ return { err:'창고 내용을 읽지 못했습니다.' }; }
-    try{ j = JSON.parse(txt); }
-    catch(e){ return { err:'창고 내용이 깨져 있습니다.\n백업 파일로 되살려야 합니다.' }; }
-    return { data:j, sha:r.body.sha };
+    return ghFileText(path, r.body).then(function(txt){
+      var j;
+      if(txt === null) return { err:'창고 내용을 읽지 못했습니다.\n조금 뒤에 다시 맞춰집니다.' };
+      try{ j = JSON.parse(txt); }
+      catch(e){ return { err:'창고 내용이 깨져 있습니다.\n백업 파일로 되살려야 합니다.' }; }
+      return { data:j, sha:r.body.sha };
+    });
   });
 }
 function syncPush(sha){
@@ -6403,6 +6429,7 @@ function renderSet(){
      두 폰의 이 숫자가 같은지만 보면 된다. */
   $('#s-ver').textContent='가계부부 · 판 '+APP_BUILD+' · 내역 '+liveTx().length+'건'
                         + ' · 수정 '+APP_TOUCHED;
+  drawStore();
 }
 /* 분류와 대상은 생김새와 규칙이 같아서 한 벌로 그린다.
    따로 만들면 나중에 반드시 한쪽만 고쳐져서 어긋난다.
@@ -8087,7 +8114,102 @@ function drawSync(){
   $('#sy-state').innerHTML = h;
 }
 /* 예전 이름으로 부르는 곳이 있어도 같이 동작하게 둔다. */
-function drawSyncCard(){ drawSync(); }
+function drawSyncCard(){
+  drawSync();
+  var pg = $('#pg-set');
+  if(pg && pg.classList.contains('on')) drawStore();   /* 연결을 켜고 끈 뒤 저장 공간 칸도 새로 */
+}
+
+/* ── 저장 공간 (2026-12-11) ───────────────────────────────────────────────
+   무엇을 보여 주나 — 사용자가 알아야 할 것은 둘뿐이다.
+     ① GitHub 창고가 얼마나 찼나 : GitHub 권장선 1GB 에 대한 비율. 사진이 쌓이는 곳이다.
+        (가계부 파일 하나의 1MB 문제는 ghFileText 로 없앴으므로 따로 보여 주지 않는다)
+     ② 이 폰이 얼마나 쓰나       : 가계부·메모(폰 저장소) + 받아 둔 사진(IndexedDB).
+   🚨 숫자를 늘어놓지 않는다 — 「알아보기 어렵다」는 사용자 의견. 막대 하나 + 한 마디.
+   창고 크기는 GitHub 이 알려 주는 저장소 크기(KB)다. **GitHub 이 늦게 고쳐 줄 수 있어**
+   방금 넣은 사진이 바로 안 잡힐 수 있다. 10분 동안은 다시 묻지 않는다. */
+var STORE_REPO_LIMIT = 1024 * 1024 * 1024;   /* GitHub 권장선 1GB (넘어도 바로 막히지는 않는다) */
+var storeRepo = { at:0, key:'', bytes:null };
+function fmtSize(n){
+  n = +n || 0;
+  if(n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + 'KB';
+  if(n < 1024 * 1024 * 1024){
+    var m = n / (1024 * 1024);
+    return (m < 10 ? m.toFixed(1) : String(Math.round(m))) + 'MB';
+  }
+  return (n / (1024 * 1024 * 1024)).toFixed(1) + 'GB';
+}
+/* 이 폰이 쓰는 양 — 폰 저장소의 이 앱 칸 + 받아 둔 사진 */
+function storePhoneBytes(){
+  var ls = 0, i, k;
+  try{
+    for(i = 0; i < localStorage.length; i++){
+      k = localStorage.key(i);
+      if(k && k.indexOf('ourledger') === 0) ls += new Blob([k, localStorage.getItem(k) || '']).size;
+    }
+  }catch(e){}
+  if(!window.indexedDB) return Promise.resolve(ls);
+  return mmDb().then(function(d){ return new Promise(function(res){
+    var sum = 0, tx = d.transaction('f', 'readonly'), rq = tx.objectStore('f').openCursor();
+    rq.onsuccess = function(){
+      var c = rq.result;
+      if(!c) return;
+      if(c.value && c.value.buf) sum += c.value.buf.byteLength || 0;
+      c['continue']();
+    };
+    tx.oncomplete = function(){ res(ls + sum); };
+    tx.onerror = tx.onabort = function(){ res(ls + sum); };
+  }); })['catch'](function(){ return ls; });
+}
+function storeRepoBytes(){
+  var key = syncCfg.owner + '/' + syncCfg.repo;
+  if(storeRepo.key === key && storeRepo.bytes !== null && Date.now() - storeRepo.at < 600000)
+    return Promise.resolve(storeRepo.bytes);
+  return ghApi('/repos/' + key).then(function(r){
+    if(!r.ok || !r.body || r.body.size == null) return null;
+    storeRepo = { at:Date.now(), key:key, bytes:(+r.body.size || 0) * 1024 };
+    return storeRepo.bytes;
+  })['catch'](function(){ return null; });
+}
+function storePhotoCount(){
+  try{
+    return mmLive('blocks').filter(function(b){
+      return (b.type === 'photo' || b.type === 'draw') && b.data && b.data.file;
+    }).length;
+  }catch(e){ return 0; }
+}
+function drawStore(){
+  var box = $('#s-store');
+  if(!box) return;
+  var on = syncReady();
+  if(!box.dataset.drawn){
+    box.innerHTML = '<div class="kv" style="padding:0"><b>GitHub 창고</b><span class="tiny">확인하는 중…</span></div>';
+  }
+  Promise.all([ on ? storeRepoBytes() : Promise.resolve(null), storePhoneBytes() ]).then(function(v){
+    var repo = v[0], phone = v[1], h = '', n = storePhotoCount();
+    if(!on){
+      h += '<div class="kv" style="padding:0"><b>GitHub 창고</b><span class="tiny">연결 꺼짐</span></div>'
+         + '<div class="tiny muted" style="line-height:1.6">두 폰 맞추기를 켜면 보입니다.</div>';
+    }else if(repo === null){
+      h += '<div class="kv" style="padding:0"><b>GitHub 창고</b><span class="tiny">확인 못 함</span></div>'
+         + '<div class="tiny muted" style="line-height:1.6">인터넷이 되면 다시 확인합니다.</div>';
+    }else{
+      var p = repo / STORE_REPO_LIMIT;
+      var word = p < 0.5 ? '넉넉함' : p < 0.8 ? '절반 넘음' : '거의 참';
+      var col  = p < 0.5 ? 'var(--plus)' : p < 0.8 ? 'var(--warn-txt)' : 'var(--minus)';
+      var w = Math.min(100, Math.max(p > 0 ? 1.5 : 0, p * 100));
+      h += '<div class="kv" style="padding:0"><b>GitHub 창고</b><b style="color:' + col + '">' + word + '</b></div>'
+         + '<div class="prog" style="margin:8px 0 6px 0"><i style="width:' + w.toFixed(1) + '%;background:' + col + '"></i></div>'
+         + '<div class="tiny muted">1GB 중 ' + fmtSize(repo) + (n ? ' · 메모 사진 ' + n + '장' : '') + '</div>';
+    }
+    h += '<div class="kv" style="padding:0;margin-top:16px"><b>이 폰</b><b>' + fmtSize(phone) + '</b></div>'
+       + '<div class="tiny muted">가계부·메모·받아 둔 사진</div>'
+       + '<div class="tiny muted" style="line-height:1.6;margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)">'
+       + '사진을 넣을수록 창고가 찹니다.<br>반을 넘으면 「절반 넘음」으로 바뀝니다.</div>';
+    box.innerHTML = h;
+    box.dataset.drawn = '1';
+  });
+}
 $('#h-sync').onclick = function(){ syncNow(false).then(drawSync); };
 $('#sy-on').onclick = function(){
   var tk = ($('#sy-token').value || '').trim();
@@ -9332,20 +9454,11 @@ function mmUploadAll(){
     return chain.then(function(){ return fails; });
   })['catch'](function(){ return 0; });
 }
-/* 맞춘 뒤 — 이 폰에 없는 사진을 미리 받아 둔다(나중에 인터넷 없이 열어도 보이게) */
-function mmPrefetch(){
-  var names = mmLive('blocks').filter(function(b){ return (b.type === 'photo' || b.type === 'draw') && b.data && b.data.file; })
-    .map(function(b){ return b.data.file; });
-  if(!names.length) return Promise.resolve();
-  /* 이름만 읽어 본다 — 사진 내용까지 다 읽으면 장 수가 많을 때 무겁다 */
-  return mmIdb('f', 'readonly', function(st){ return st('f').getAllKeys(); }).then(function(have){
-    var got = {}, chain = Promise.resolve();
-    (have || []).forEach(function(k){ got[k] = 1; });
-    names.forEach(function(n){ if(!got[n]) chain = chain.then(function(){ return mmFileFetch(n); }); });
-    return chain;
-  })['catch'](function(){}).then(mmPhotoRetry);
-}
-/* 「아직 받지 못했습니다」로 떠 있는 사진을 다시 불러 본다 */
+/* 🚨 2026-12-11 — 예전에는 맞출 때마다 상대 폰 사진을 **전부 미리 받아** 두었다(mmPrefetch).
+   사진이 쌓이면 두 폰 저장 공간이 같이 차서 뺐다(사용자 결정).
+   ➡️ 이제 사진은 **그 메모를 열었을 때** 받는다(mmPhotoLoad → mmFileUrl). 한 번 받은 것은 폰에 남는다.
+   대신 인터넷이 없을 때는 아직 안 본 사진이 「아직 받지 못했습니다」로 보인다. */
+/* 「아직 받지 못했습니다」로 떠 있는 사진을 다시 불러 본다 — 맞춘 뒤 · 인터넷이 다시 될 때 */
 function mmPhotoRetry(){
   Array.prototype.forEach.call(document.querySelectorAll('#mm-blocks .mm-ph.wait'), function(fr){
     var b = mmGet('blocks', fr.dataset.id);
@@ -9420,7 +9533,8 @@ function mmPhotoBlock(b, body){
   mmMarksDraw(svg, d.marks, W, H);
   fr.appendChild(sp); fr.appendChild(img); fr.appendChild(svg);
   fr.appendChild(el('div', 'mm-phmsg', '사진을 불러오는 중…'));
-  fr.onclick = function(){ if(!fr.classList.contains('wait')) mmDrawOpen(b); };
+  /* 아직 못 받은 사진을 누르면 다시 받아 본다 */
+  fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
   mmPhotoLoad(b, fr);
 }
@@ -9429,7 +9543,10 @@ function mmPhotoLoad(b, fr){
   if(!name){ msg.textContent = w + ' 파일 정보가 없습니다.'; return; }
   mmFileUrl(name).then(function(u){
     if(!u){
-      msg.innerHTML = syncReady() ? w + '을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
+      /* 사진은 열 때 받으므로(2026-12-11) 인터넷이 없으면 여기로 온다 — 그 경우를 따로 알려 준다 */
+      msg.innerHTML = (syncReady() && navigator.onLine === false)
+                                  ? w + '을 아직 받지 못했습니다.<br>인터넷이 연결되면 저절로 보입니다.'
+                    : syncReady() ? w + '을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
                                   : '이 폰에는 이 ' + w + '이 없습니다.<br>설정에서 동기화를 켜면 받아 옵니다.';
       return;
     }
@@ -9502,7 +9619,7 @@ function mmDrawBlock(b, body){
   fr.appendChild(sp); fr.appendChild(img);
   fr.appendChild(el('div', 'mm-phmsg', d.file ? '그림을 불러오는 중…' : '눌러서 그리기'));
   if(!d.file) fr.classList.add('blank');
-  fr.onclick = function(){ mmDrawOpen(b); };
+  fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
   if(d.file) mmPhotoLoad(b, fr);
 }
@@ -9762,13 +9879,17 @@ function mmMerge(mine, theirs){
   return rep;
 }
 function mmPull(){
-  return ghApi('/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_FILE).then(function(r){
+  var path = '/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_FILE;
+  return ghApi(path).then(function(r){
     if(r.status === 404) return { fresh:true };
     if(!r.ok) return { err: syncErrMsg(r) };
-    var j;
-    try{ j = JSON.parse(b64dec((r.body && r.body.content) || '')); }
-    catch(e){ return { err:'메모 창고 내용을 읽지 못했습니다.' }; }
-    return { data:j, sha:r.body.sha };
+    /* 1MB 가 넘으면 raw 로 다시 받는다 — ghFileText 설명 참고 */
+    return ghFileText(path, r.body).then(function(txt){
+      var j;
+      try{ j = JSON.parse(txt === null ? '' : txt); }
+      catch(e){ return { err:'메모 창고 내용을 읽지 못했습니다.' }; }
+      return { data:j, sha:r.body.sha };
+    });
   });
 }
 function mmPush(sha){
@@ -9815,7 +9936,7 @@ function mmSyncNow(){
     if(!mmErr) mmLast = Date.now();
     if(!mmErr && upFail) mmErr = '사진 ' + upFail + '장을 아직 올리지 못했습니다.\n다음에 저절로 다시 올립니다.';
     if(got) mmAfterRemote();
-    if(!(r && r.err)) mmPrefetch();
+    if(!(r && r.err)) mmPhotoRetry();   /* 전부 미리 받지 않는다 — 화면에 떠 있는 것만 다시 받아 본다 */
     mmDrawStatus();
     if(mmAgain){ mmAgain = false; mmSchedule(400); }
     return r;
@@ -9904,6 +10025,8 @@ function memoBoot(){
     }
     if(syncReady() && Date.now() - mmLast > 30000) mmSyncNow();
   });
+  /* 인터넷이 다시 되면 못 받은 사진을 다시 받아 본다 */
+  window.addEventListener('online', function(){ mmPhotoRetry(); });
   /* 사진 넣기 · 표시하기 */
   $('#mm-photo-in').addEventListener('change', function(){ mmPhotoPicked(this.files); });
   $('#mmd-x').onclick = function(){ mmDrClose(false); };
