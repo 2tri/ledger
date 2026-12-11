@@ -635,6 +635,15 @@ textarea.mm-cell:focus{outline:none}
 .mmd-row .mmd-c{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid rgba(255,255,255,.45)}
 .mmd-row .mmd-c.on{box-shadow:0 0 0 3px #000,0 0 0 5px #fff}
 .mmd-gap{width:8px}
+.mmd-row .mmd-w{width:38px;height:36px;padding:0;display:flex;align-items:center;justify-content:center}
+.mmd-row .mmd-w i{display:block;border-radius:50%;background:#fff}
+.mmd-row .mmd-w.on i{background:#111}
+/* 손그림 — 늘 흰 종이(어두운 화면에서도). 지우개가 흰색으로 덧칠하는 방식이라 종이는 흰색이어야 한다. */
+#mm-draw.paper #mmd-frame{background:#FFFFFF}
+.mm-ph.mm-pap{background:#FFFFFF;border:1px solid var(--line)}
+.mm-ph.mm-pap .mm-phmsg{color:#8B95A1}
+.mm-ph.blank .mm-phmsg{display:flex;font-size:15px}
+.mm-ph.blank img{display:none}
 .mm-ttb{flex-wrap:wrap}
 .mm-ttb button{padding:7px 9px}
 .mm-ttb button.dan{color:var(--minus)}
@@ -1567,7 +1576,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-11 14:54';
+var APP_TOUCHED = '12-11 15:08';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8175,6 +8184,8 @@ $('#s-wipe').onclick=function(){
               'photo' — data = { file, w, h, marks:[표시…] }
                         사진 자체는 이 파일에 넣지 않는다. 창고의 memo-files/<file> 에 한 장씩
                         따로 올리고, 폰에는 IndexedDB(MM_IDB)에 둔다. 아래 「사진 파일」 참고.
+              'draw'  — data = { file, w, h } 손그림. 그림도 사진처럼 memo-files/<file>(PNG)로 따로 둔다.
+                        고칠 때마다 새 이름으로 올리고 file 만 바꾼다(올린 파일은 고치지 않는다).
      items  : { id, blockId, text, note, done, by, doneBy, pos, posAt, updated, deleted }
      by / doneBy : 0 · 1 = DB.people 의 몇 번째 사람인가. 이 폰이 누구 것인지는 MM_ME_KEY.
 
@@ -8371,6 +8382,7 @@ function mmNoteEmpty(n){
     if(b.type === 'text') return !mmPlain(b.data && b.data.html);
     if(b.type === 'check') return !mmItemsOf(b.id).some(function(i){ return (i.text || '').trim() || (i.note || '').trim(); });
     if(b.type === 'table') return !mmCells(b).some(function(r){ return r.some(function(c){ return c.trim(); }); });
+    if(b.type === 'draw') return !(b.data && b.data.file);
     return false;
   });
 }
@@ -8399,6 +8411,7 @@ function mmPreview(n){
       if(row) out.push('▦ ' + row.join(' · '));
     }
     if(b.type === 'photo' && out.indexOf('📷 사진') < 0) out.push('📷 사진');
+    if(b.type === 'draw' && b.data && b.data.file && out.indexOf('✍️ 손그림') < 0) out.push('✍️ 손그림');
   }
   return out.join('  ');
 }
@@ -8584,6 +8597,7 @@ function mmBlockEl(b){
   else if(b.type === 'check') mmCheckBlock(b, body);
   else if(b.type === 'table') mmTableBlock(b, body);
   else if(b.type === 'photo') mmPhotoBlock(b, body);
+  else if(b.type === 'draw') mmDrawBlock(b, body);
   else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 블록입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
   box.appendChild(hd); box.appendChild(body);
   return box;
@@ -8602,7 +8616,8 @@ function mmBlockMenu(b){
   if(i < bl.length - 1) opts.push({ e:'▼', t:'아래로 옮기기', fn:function(){ mmMoveBlock(b, i + 1); } });
   opts.push({ e:'🗑', t:'이 블록 지우기', dan:true, fn:function(){ mmDelBlock(b); } });
   if(b.type === 'photo') opts.unshift({ e:'✏️', t:'사진에 표시하기', fn:function(){ mmDrawOpen(b); } });
-  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
+  if(b.type === 'draw') opts.unshift({ e:'✏️', t:'그림 고치기', fn:function(){ mmDrawOpen(b); } });
+  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진', draw:'손그림' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
 }
 function mmMoveBlock(b, to){
   var bl = mmBlocksOf(b.noteId).filter(function(x){ return x !== b; });
@@ -8623,7 +8638,8 @@ function mmAddBlockMenu(){
     { e:'📝', t:'글', fn:function(){ mmAddBlock('text'); } },
     { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } },
     { e:'▦', t:'표', fn:function(){ mmAddBlock('table'); } },
-    { e:'📷', t:'사진', fn:mmPickPhoto }
+    { e:'📷', t:'사진', fn:mmPickPhoto },
+    { e:'✍️', t:'손그림', fn:mmAddDraw }
   ],'메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
 }
 function mmAddBlock(type){
@@ -9279,7 +9295,7 @@ function mmFileFetch(name){
     } }).then(function(w){ return w.ok ? w.arrayBuffer() : null; });
   }).then(function(buf){
     if(!buf || !buf.byteLength) return null;
-    var rec = { buf:buf, type:'image/jpeg' };
+    var rec = { buf:buf, type:/\.png$/i.test(name) ? 'image/png' : 'image/jpeg' };
     return mmIdb('f', 'readwrite', function(st){ st('f').put(rec, name); })
       .then(function(){ return rec; }, function(){ return rec; });
   })['catch'](function(){ return null; });
@@ -9318,7 +9334,7 @@ function mmUploadAll(){
 }
 /* 맞춘 뒤 — 이 폰에 없는 사진을 미리 받아 둔다(나중에 인터넷 없이 열어도 보이게) */
 function mmPrefetch(){
-  var names = mmLive('blocks').filter(function(b){ return b.type === 'photo' && b.data && b.data.file; })
+  var names = mmLive('blocks').filter(function(b){ return (b.type === 'photo' || b.type === 'draw') && b.data && b.data.file; })
     .map(function(b){ return b.data.file; });
   if(!names.length) return Promise.resolve();
   /* 이름만 읽어 본다 — 사진 내용까지 다 읽으면 장 수가 많을 때 무겁다 */
@@ -9409,12 +9425,12 @@ function mmPhotoBlock(b, body){
   mmPhotoLoad(b, fr);
 }
 function mmPhotoLoad(b, fr){
-  var name = b.data && b.data.file, msg = fr.querySelector('.mm-phmsg');
-  if(!name){ msg.textContent = '사진 파일 정보가 없습니다.'; return; }
+  var name = b.data && b.data.file, msg = fr.querySelector('.mm-phmsg'), w = b.type === 'draw' ? '그림' : '사진';
+  if(!name){ msg.textContent = w + ' 파일 정보가 없습니다.'; return; }
   mmFileUrl(name).then(function(u){
     if(!u){
-      msg.innerHTML = syncReady() ? '사진을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
-                                  : '이 폰에는 이 사진이 없습니다.<br>설정에서 동기화를 켜면 받아 옵니다.';
+      msg.innerHTML = syncReady() ? w + '을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
+                                  : '이 폰에는 이 ' + w + '이 없습니다.<br>설정에서 동기화를 켜면 받아 옵니다.';
       return;
     }
     var img = fr.querySelector('img');
@@ -9436,7 +9452,8 @@ function mmSvgEl(tag, at){
 }
 function mmMarkEl(m, W, H){
   var p = m.p || [], sw = (+m.w || MM_PW) * Math.max(W, H), e, d, i;
-  var at = { fill:'none', stroke:m.c || MM_PCOL[0], 'stroke-width':sw, 'stroke-linecap':'round', 'stroke-linejoin':'round' };
+  var at = { fill:'none', stroke:m.k === 'erase' ? '#FFFFFF' : (m.c || MM_PCOL[0]), 'stroke-width':sw,
+             'stroke-linecap':'round', 'stroke-linejoin':'round' };
   if(m.k === 'oval' && p.length >= 4){
     var x1 = p[0] * W, y1 = p[1] * H, x2 = p[2] * W, y2 = p[3] * H;
     at.cx = (x1 + x2) / 2; at.cy = (y1 + y2) / 2; at.rx = Math.abs(x2 - x1) / 2; at.ry = Math.abs(y2 - y1) / 2;
@@ -9461,22 +9478,62 @@ function mmMarksDraw(svg, marks, W, H){
   (marks || []).forEach(function(m){ if(m && m.p) svg.appendChild(mmMarkEl(m, W, H)); });
 }
 
-/* ── 사진에 표시하기 화면 ───────────────────────────────────────────
-   고친 것은 「완료」를 눌러야 메모에 들어간다. 되돌리기는 이번에 그린 것뿐 아니라
-   전에 그려 둔 표시도 하나씩 지운다(따로 지우개 없이). */
+/* ── 손그림 블록 ───────────────────────────────────────────────────
+   정사각형 흰 종이(MM_DSIZE). 누르면 그리기 화면이 열린다(사진 표시하기와 같은 화면, 도구만 다르다).
+   「완료」를 누르면 종이 한 장을 PNG 로 만들어 사진처럼 따로 저장 · 올린다(새 이름, data.file 만 바꿈).
+   지우개는 흰색으로 덧칠한다 — 종이가 늘 흰색이라 지운 것처럼 보이고, 선의 일부만 지울 수 있다. */
+var MM_DSIZE = 1000;
+var MM_DCOL = ['#191F28', '#F04452', '#3182F6', '#18B368', '#FFC21A'];   /* 검정 · 빨강 · 파랑 · 초록 · 노랑 */
+var MM_DWID = [0.004, 0.009, 0.018];                                   /* 가늘게 · 보통 · 굵게 (종이 폭 비율) */
+function mmAddDraw(){
+  if(mmMe() < 0){ mmPickMe(); return; }
+  var b = mmNewBlock(mmOpen, 'draw');
+  b.data = { w:MM_DSIZE, h:MM_DSIZE };
+  mmSave();
+  var e = mmBlockEl(b);
+  $('#mm-blocks').appendChild(e);
+  mmDrawOpen(b);
+}
+function mmDrawBlock(b, body){
+  var d = b.data || {}, W = +d.w || MM_DSIZE, H = +d.h || MM_DSIZE;
+  var fr = el('div', 'mm-ph mm-pap' + (d.file ? ' wait' : '')); fr.dataset.id = b.id;
+  var sp = el('div', 'sp'); sp.style.paddingTop = (H / W * 100) + '%';
+  var img = el('img'); img.alt = '손그림';
+  fr.appendChild(sp); fr.appendChild(img);
+  fr.appendChild(el('div', 'mm-phmsg', d.file ? '그림을 불러오는 중…' : '눌러서 그리기'));
+  if(!d.file) fr.classList.add('blank');
+  fr.onclick = function(){ mmDrawOpen(b); };
+  body.appendChild(fr);
+  if(d.file) mmPhotoLoad(b, fr);
+}
+
+/* ── 그리기 화면 — 사진에 표시하기(mode 'mark') · 손그림(mode 'draw') ──────
+   고친 것은 「완료」를 눌러야 메모에 들어간다.
+   사진: 되돌리기는 이번에 그린 것뿐 아니라 전에 그려 둔 표시도 하나씩 지운다(따로 지우개 없이).
+   손그림: 펜 색 · 굵기 · 지우개 · 되돌리기. 전에 저장한 그림은 바탕으로 깔고 그 위에 이어 그린다. */
 var mmDr = null;
 function mmDrawOpen(b){
-  var d = b.data || {}, W = +d.w, H = +d.h;
+  var d = b.data || {}, draw = b.type === 'draw';
+  var W = +d.w || (draw ? MM_DSIZE : 0), H = +d.h || (draw ? MM_DSIZE : 0);
   if(!W || !H) return;
-  if(!mmUrls[d.file]){ toast('사진을 아직 받지 못했습니다'); return; }
-  mmDr = { b:b, W:W, H:H, marks:JSON.parse(JSON.stringify(d.marks || [])), hist:[],
-           tool:'pen', c:MM_PCOL[0], live:null, liveEl:null, pid:null, dirty:false };
-  $('#mmd-img').src = mmUrls[d.file];
+  if(d.file && !mmUrls[d.file]){ toast((draw ? '그림' : '사진') + '을 아직 받지 못했습니다'); return; }
+  var base = d.file ? mmUrls[d.file] : null;
+  mmDr = { mode:draw ? 'draw' : 'mark', b:b, W:W, H:H, base:base, base0:base,
+           marks:draw ? [] : JSON.parse(JSON.stringify(d.marks || [])), hist:[],
+           tool:'pen', c:draw ? MM_DCOL[0] : MM_PCOL[0], wi:1, live:null, liveEl:null, pid:null, dirty:false, busy:false };
+  $('#mmd-t').textContent = draw ? '손그림' : '사진에 표시';
+  $('#mm-draw').classList.toggle('paper', draw);
+  mmDrBase();
   $('#mmd-svg').setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   $('#mmd-svg').setAttribute('preserveAspectRatio', 'none');
   var a = document.activeElement; if(a && a.blur) a.blur();
   $('#mm-draw').classList.add('on');
   mmDrFit(); mmDrRender(); mmDrTools();
+}
+function mmDrBase(){
+  var img = $('#mmd-img');
+  if(mmDr.base){ img.src = mmDr.base; img.style.display = ''; }
+  else { img.removeAttribute('src'); img.style.display = 'none'; }
 }
 function mmDrFit(){
   if(!mmDr) return;
@@ -9497,36 +9554,56 @@ function mmDrLive(){
   mmDr.liveEl = e;
   if(e) svg.appendChild(e);
 }
+/* 되돌리기용으로 지금 모습을 적어 둔다(손그림은 「모두 지우기」로 바탕 그림도 지우므로 같이) */
+function mmDrSnap(){ mmDr.hist.push(JSON.stringify({ m:mmDr.marks, b:!!mmDr.base })); }
 function mmDrTools(){
-  var box = $('#mmd-tools'); box.innerHTML = '';
+  var box = $('#mmd-tools'), draw = mmDr.mode === 'draw'; box.innerHTML = '';
   var r1 = el('div', 'mmd-row'), r2 = el('div', 'mmd-row');
-  [['pen','✏️ 펜'], ['oval','◯ 동그라미'], ['arrow','↗ 화살표']].forEach(function(x){
+  var tools = draw ? [['pen','✏️ 펜'], ['erase','지우개']] : [['pen','✏️ 펜'], ['oval','◯ 동그라미'], ['arrow','↗ 화살표']];
+  tools.forEach(function(x){
     var k = el('button', mmDr.tool === x[0] ? 'on' : null, x[1]);
     k.onclick = function(){ mmDr.tool = x[0]; mmDrTools(); };
     r1.appendChild(k);
   });
-  MM_PCOL.forEach(function(c){
-    var k = el('button', 'mmd-c' + (mmDr.c === c ? ' on' : ''));
+  if(draw){
+    r1.appendChild(el('span', 'mmd-gap'));
+    MM_DWID.forEach(function(w, i){
+      var k = el('button', 'mmd-w' + (mmDr.wi === i ? ' on' : ''));
+      k.setAttribute('aria-label', ['가늘게','보통','굵게'][i]);
+      var dot = el('i'); dot.style.width = dot.style.height = [5, 9, 15][i] + 'px';
+      k.appendChild(dot);
+      k.onclick = function(){ mmDr.wi = i; mmDrTools(); };
+      r1.appendChild(k);
+    });
+  }
+  (draw ? MM_DCOL : MM_PCOL).forEach(function(c){
+    var k = el('button', 'mmd-c' + (mmDr.c === c && mmDr.tool !== 'erase' ? ' on' : ''));
     k.style.background = c; k.setAttribute('aria-label', '색');
-    k.onclick = function(){ mmDr.c = c; mmDrTools(); };
+    k.onclick = function(){ mmDr.c = c; if(mmDr.tool === 'erase') mmDr.tool = 'pen'; mmDrTools(); };
     r2.appendChild(k);
   });
-  r2.appendChild(el('span', 'mmd-gap'));
+  /* 손그림은 색이 5가지라 한 줄에 다 안 들어간다 — 되돌리기 · 모두 지우기는 셋째 줄로 */
+  var r3 = draw ? el('div', 'mmd-row') : r2;
+  if(!draw) r2.appendChild(el('span', 'mmd-gap'));
   var un = el('button', null, '↶ 되돌리기');
-  un.disabled = !mmDr.hist.length && !mmDr.marks.length;
+  un.disabled = !mmDr.hist.length && (draw || !mmDr.marks.length);
   un.onclick = mmDrUndo;
   var cl = el('button', null, '모두 지우기');
-  cl.disabled = !mmDr.marks.length;
+  cl.disabled = !mmDr.marks.length && !(draw && mmDr.base);
   cl.onclick = function(){
-    mmDr.hist.push(JSON.stringify(mmDr.marks)); mmDr.marks = []; mmDr.dirty = true;
-    mmDrRender(); mmDrTools();
+    mmDrSnap(); mmDr.marks = []; if(draw){ mmDr.base = null; mmDrBase(); }
+    mmDr.dirty = true; mmDrRender(); mmDrTools();
   };
-  r2.appendChild(un); r2.appendChild(cl);
+  r3.appendChild(un); r3.appendChild(cl);
   box.appendChild(r1); box.appendChild(r2);
+  if(r3 !== r2) box.appendChild(r3);
 }
 function mmDrUndo(){
-  if(mmDr.hist.length) mmDr.marks = JSON.parse(mmDr.hist.pop());
-  else if(mmDr.marks.length) mmDr.marks.pop();
+  if(mmDr.hist.length){
+    var s = JSON.parse(mmDr.hist.pop());
+    mmDr.marks = s.m;
+    if(mmDr.mode === 'draw'){ mmDr.base = s.b ? mmDr.base0 : null; mmDrBase(); }
+  }else if(mmDr.mode === 'mark' && mmDr.marks.length) mmDr.marks.pop();
   else return;
   mmDr.dirty = true;
   mmDrRender(); mmDrTools();
@@ -9537,20 +9614,22 @@ function mmDrPt(e){
            y:Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), r:r };
 }
 function mmDrDown(e){
-  if(!mmDr || mmDr.pid !== null) return;
+  if(!mmDr || mmDr.pid !== null || mmDr.busy) return;
   if(e.pointerType === 'mouse' && e.button !== 0) return;
   e.preventDefault();
   mmDr.pid = e.pointerId;
   try{ $('#mmd-frame').setPointerCapture(e.pointerId); }catch(x){}
-  var pt = mmDrPt(e);
-  mmDr.live = { k:mmDr.tool, c:mmDr.c, w:MM_PW, p: mmDr.tool === 'pen' ? [pt.x, pt.y] : [pt.x, pt.y, pt.x, pt.y] };
+  var pt = mmDrPt(e), t = mmDr.tool, line = t === 'pen' || t === 'erase';
+  var w = mmDr.mode === 'draw' ? MM_DWID[mmDr.wi] * (t === 'erase' ? 3 : 1) : MM_PW;
+  mmDr.live = { k:t, c:mmDr.c, w:w, p: line ? [pt.x, pt.y] : [pt.x, pt.y, pt.x, pt.y] };
+  if(t === 'erase') delete mmDr.live.c;
   mmDrLive();
 }
 function mmDrMove(e){
   if(!mmDr || e.pointerId !== mmDr.pid || !mmDr.live) return;
   e.preventDefault();
   var pt = mmDrPt(e), p = mmDr.live.p;
-  if(mmDr.live.k === 'pen'){
+  if(mmDr.live.k === 'pen' || mmDr.live.k === 'erase'){
     var lx = p[p.length - 2], ly = p[p.length - 1];
     if(Math.hypot((pt.x - lx) * pt.r.width, (pt.y - ly) * pt.r.height) < 2) return;   /* 2px 안쪽 떨림은 버린다 */
     p.push(pt.x, pt.y);
@@ -9561,27 +9640,94 @@ function mmDrUp(e){
   if(!mmDr || e.pointerId !== mmDr.pid) return;
   var m = mmDr.live, r = $('#mmd-frame').getBoundingClientRect();
   mmDr.pid = null; mmDr.live = null;
-  if(m && m.k !== 'pen' && Math.hypot((m.p[2] - m.p[0]) * r.width, (m.p[3] - m.p[1]) * r.height) < 10) m = null;   /* 콕 누른 것 */
+  if(m && (m.k === 'oval' || m.k === 'arrow') &&
+     Math.hypot((m.p[2] - m.p[0]) * r.width, (m.p[3] - m.p[1]) * r.height) < 10) m = null;   /* 콕 누른 것 */
   if(m){
     m.p = m.p.map(function(v){ return Math.round(v * 10000) / 10000; });
-    mmDr.hist.push(JSON.stringify(mmDr.marks));
+    mmDrSnap();
     mmDr.marks.push(m);
     mmDr.dirty = true;
   }
   mmDrRender(); mmDrTools();
 }
+/* 손그림 저장 — 바탕 그림 + 선을 종이 한 장(PNG)으로 */
+function mmMarkCanvas(g, m, W, H){
+  var p = m.p || [], i;
+  if(p.length < 2) return;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.lineWidth = (+m.w || MM_PW) * Math.max(W, H);
+  g.strokeStyle = m.k === 'erase' ? '#FFFFFF' : (m.c || '#000');
+  g.beginPath();
+  g.moveTo(p[0] * W, p[1] * H);
+  for(i = 2; i + 1 < p.length; i += 2) g.lineTo(p[i] * W, p[i + 1] * H);
+  if(p.length <= 2) g.lineTo(p[0] * W + 0.01, p[1] * H);
+  g.stroke();
+}
+function mmDrFlatten(dr){
+  return new Promise(function(res, rej){
+    var cv = document.createElement('canvas'); cv.width = dr.W; cv.height = dr.H;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, dr.W, dr.H);
+    function rest(){
+      dr.marks.forEach(function(m){ mmMarkCanvas(g, m, dr.W, dr.H); });
+      cv.toBlob(function(bl){
+        if(!bl) return rej(new Error('그림 저장 실패'));
+        (bl.arrayBuffer ? bl.arrayBuffer() : new Response(bl).arrayBuffer()).then(res, rej);
+      }, 'image/png');
+    }
+    if(!dr.base) return rest();
+    var im = new Image();
+    im.onload = function(){ g.drawImage(im, 0, 0, dr.W, dr.H); rest(); };
+    im.onerror = function(){ rej(new Error('전에 그린 그림을 읽지 못함')); };
+    im.src = dr.base;
+  });
+}
 function mmDrClose(save){
-  if(!mmDr) return;
-  if(!save && mmDr.dirty && !confirm('표시한 것을 저장하지 않고 닫을까요?')) return;
-  var dr = mmDr; mmDr = null;
-  $('#mm-draw').classList.remove('on');
-  $('#mmd-img').removeAttribute('src');
-  if(save && dr.dirty){
+  if(!mmDr || mmDr.busy) return;
+  var dr = mmDr, draw = dr.mode === 'draw';
+  if(!save && dr.dirty && !confirm((draw ? '그린 것' : '표시한 것') + '을 저장하지 않고 닫을까요?')) return;
+  function shut(){
+    mmDr = null;
+    $('#mm-draw').classList.remove('on', 'paper');
+    $('#mmd-img').removeAttribute('src');
+    /* 아무것도 안 그린 새 손그림 블록은 조용히 치운다 */
+    if(draw && !(dr.b.data && dr.b.data.file) && !dr.b.deleted){
+      dr.b.deleted = true; mmTouch(dr.b); mmSave();
+      var e = $('#mm-blocks .mm-blk[data-id="' + dr.b.id + '"]'); if(e) e.remove();
+    }
+  }
+  if(!save || !dr.dirty) return shut();
+  if(!draw){
     if(!dr.b.data) dr.b.data = {};
     dr.b.data.marks = dr.marks;
     mmTouch(dr.b); mmSave();
+    shut();
     if(mmOpen === dr.b.noteId) mmRedrawBlock(dr.b.id);
+    return;
   }
+  if(!dr.marks.length && !dr.base){                 /* 모두 지우고 완료 = 빈 종이 */
+    dr.b.data = { w:dr.W, h:dr.H };
+    mmTouch(dr.b); mmSave();
+    mmDr = null; $('#mm-draw').classList.remove('on', 'paper'); $('#mmd-img').removeAttribute('src');
+    if(mmOpen === dr.b.noteId) mmRedrawBlock(dr.b.id);
+    return;
+  }
+  dr.busy = true;
+  mmDrFlatten(dr).then(function(buf){
+    var name = uid() + '.png';
+    return mmFileAdd(name, { buf:buf, type:'image/png' }).then(function(){
+      mmUrls[name] = URL.createObjectURL(new Blob([buf], { type:'image/png' }));
+      dr.b.data = { file:name, w:dr.W, h:dr.H };
+      mmTouch(dr.b); mmSave();
+      dr.busy = false;
+      shut();
+      if(mmOpen === dr.b.noteId) mmRedrawBlock(dr.b.id);
+    });
+  })['catch'](function(e){
+    dr.busy = false;
+    console.error(e);
+    alert('그림을 저장하지 못했습니다.\n\n폰 저장 공간이 부족할 수 있습니다.\n그린 것은 아직 화면에 남아 있습니다.');
+  });
 }
 
 /* ── 창고(ourmemo.json)와 주고받기 — 가계부 맞추기와 같은 열쇠 · 같은 저장소 ── */
