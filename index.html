@@ -592,6 +592,23 @@ input.mm-inote:focus{outline:none}
 .mm-item.focus .mm-idel{display:block}
 .mm-additem{display:block;font-size:14.5px;font-weight:700;color:var(--accent);padding:8px 0 8px 30px}
 .mm-donehd{display:block;font-size:14px;font-weight:700;color:var(--sub);padding:6px 0 6px 30px}
+/* 표 — 칸마다 글 칸(textarea). 열은 같은 너비, 많으면 표만 옆으로 밀어 본다. */
+.mm-tblw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:7px 0 6px;padding-bottom:2px}
+.mm-tbl{border-collapse:collapse;table-layout:fixed}
+.mm-tbl td{border:1px solid var(--line);padding:0;vertical-align:middle;background:var(--card);cursor:text}
+/* 커서가 있는 칸은 파란 테두리, 그 행 · 열은 옅게 — 「행 지우기 · 열 지우기」가 어디를 지우는지 보이게 */
+.mm-tbl td.mm-cr,.mm-tbl td.mm-cc{background:var(--line2)}
+.mm-tbl td.mm-cur{box-shadow:inset 0 0 0 2px var(--accent)}
+textarea.mm-cell{display:block;width:100%;border:none;background:transparent;border-radius:0;
+  padding:8px 9px;font-size:16px;line-height:1.45;resize:none;overflow:hidden;min-height:39px;height:39px;
+  letter-spacing:-.3px;word-break:keep-all;overflow-wrap:anywhere;text-align:center}
+textarea.mm-cell:focus{outline:none}
+/* 정렬: 칸은 가로 · 세로 가운데. 세 줄 넘는 칸이 있는 열만 왼쪽 정렬(mmTblAlign).
+   2026-12-11 사용자 의견 — 가운데가 보기 좋은데 긴 글은 가운데면 이상하다, 칸마다 고르긴 귀찮다. */
+.mm-tbl td.mm-left textarea.mm-cell{text-align:left}
+.mm-ttb{flex-wrap:wrap}
+.mm-ttb button{padding:7px 9px}
+.mm-ttb button.dan{color:var(--minus)}
 .mm-addblk{display:block;width:100%;margin:14px 0 0;padding:13px;border:1.5px dashed var(--line);
   border-radius:var(--r2);font-size:15px;font-weight:700;color:var(--sub);text-align:center}
 
@@ -1509,7 +1526,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-11 14:28';
+var APP_TOUCHED = '12-11 14:45';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8113,6 +8130,7 @@ $('#s-wipe').onclick=function(){
      blocks : { id, noteId, type, pos, posAt, data, by, updated, deleted }
               'text'  — data.html (b · h3 · mark · br · div 만 남긴다)
               'check' — 줄은 items 에 따로 둔다(줄 단위로 합치려고)
+              'table' — data.cells = [[칸 글자, …], …] 행마다 한 줄(블록 단위로 합친다)
      items  : { id, blockId, text, note, done, by, doneBy, pos, posAt, updated, deleted }
      by / doneBy : 0 · 1 = DB.people 의 몇 번째 사람인가. 이 폰이 누구 것인지는 MM_ME_KEY.
 
@@ -8292,6 +8310,7 @@ function mmNewBlock(noteId, type){
             pos:mmPosBetween(bl.length ? bl[bl.length-1].pos : null, null), posAt:now,
             data:{}, by:mmMe(), updated:now, deleted:false };
   if(type === 'text') b.data.html = '';
+  if(type === 'table') b.data.cells = [['','',''], ['','',''], ['','','']];
   MM.blocks.push(b);
   return b;
 }
@@ -8307,6 +8326,7 @@ function mmNoteEmpty(n){
   return mmBlocksOf(n.id).every(function(b){
     if(b.type === 'text') return !mmPlain(b.data && b.data.html);
     if(b.type === 'check') return !mmItemsOf(b.id).some(function(i){ return (i.text || '').trim() || (i.note || '').trim(); });
+    if(b.type === 'table') return !mmCells(b).some(function(r){ return r.some(function(c){ return c.trim(); }); });
     return false;
   });
 }
@@ -8316,6 +8336,7 @@ function mmNoteText(n){
   mmBlocksOf(n.id).forEach(function(b){
     if(b.type === 'text') s.push(mmPlain(b.data && b.data.html));
     if(b.type === 'check') mmItemsOf(b.id).forEach(function(i){ s.push(i.text || '', i.note || ''); });
+    if(b.type === 'table') mmCells(b).forEach(function(r){ s.push(r.join(' ')); });
   });
   return s.join('\n');
 }
@@ -8327,6 +8348,11 @@ function mmPreview(n){
     if(b.type === 'check'){
       var its = mmItemsOf(b.id).filter(function(x){ return (x.text || '').trim(); });
       if(its.length) out.push('☐ ' + its.slice(0, 3).map(function(x){ return x.text.trim(); }).join(', ') + (its.length > 3 ? ' …' : ''));
+    }
+    if(b.type === 'table'){
+      var row = mmCells(b).map(function(r){ return r.map(function(c){ return c.trim(); }).filter(Boolean); })
+                          .filter(function(r){ return r.length; })[0];
+      if(row) out.push('▦ ' + row.join(' · '));
     }
   }
   return out.join('  ');
@@ -8511,6 +8537,7 @@ function mmBlockEl(b){
   var body = el('div', 'mm-bbody');
   if(b.type === 'text') mmTextBlock(b, body);
   else if(b.type === 'check') mmCheckBlock(b, body);
+  else if(b.type === 'table') mmTableBlock(b, body);
   else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 블록입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
   box.appendChild(hd); box.appendChild(body);
   return box;
@@ -8528,7 +8555,7 @@ function mmBlockMenu(b){
   if(i > 0) opts.push({ e:'▲', t:'위로 옮기기', fn:function(){ mmMoveBlock(b, i - 1); } });
   if(i < bl.length - 1) opts.push({ e:'▼', t:'아래로 옮기기', fn:function(){ mmMoveBlock(b, i + 1); } });
   opts.push({ e:'🗑', t:'이 블록 지우기', dan:true, fn:function(){ mmDelBlock(b); } });
-  mmMenu(b.type === 'check' ? '체크 목록' : b.type === 'text' ? '글' : '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
+  mmMenu({ check:'체크 목록', text:'글', table:'표' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
 }
 function mmMoveBlock(b, to){
   var bl = mmBlocksOf(b.noteId).filter(function(x){ return x !== b; });
@@ -8547,8 +8574,9 @@ function mmDelBlock(b){
 function mmAddBlockMenu(){
   mmMenu('블록 넣기', [
     { e:'📝', t:'글', fn:function(){ mmAddBlock('text'); } },
-    { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } }
-  ], '메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
+    { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } },
+    { e:'▦', t:'표', fn:function(){ mmAddBlock('table'); } }
+  ],'메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
 }
 function mmAddBlock(type){
   var b = mmNewBlock(mmOpen, type), it = null;
@@ -8560,6 +8588,7 @@ function mmAddBlock(type){
   /* 고른 버튼을 누른 그 순간에 바로 커서를 넣어야 폰 자판이 올라온다 */
   if(type === 'text'){ var ed = e.querySelector('.mm-text'); mmTextEdit(b, ed, null, null); }
   if(it) mmFocusItem(e, it.id, 'end');
+  if(type === 'table'){ var c0 = e.querySelector('.mm-cell'); if(c0) c0.focus(); }
   setTimeout(function(){ e.scrollIntoView({ block:'nearest' }); }, 60);
 }
 
@@ -8938,11 +8967,203 @@ function mmGrow(ta){
   var h = ta.scrollHeight;
   ta.style.height = (h > 0 ? h : 38) + 'px';
 }
-function mmGrowAll(scope){ Array.prototype.forEach.call(scope.querySelectorAll('.mm-itxt'), mmGrow); }
+function mmGrowAll(scope){
+  Array.prototype.forEach.call(scope.querySelectorAll('.mm-itxt, .mm-cell'), mmGrow);
+  Array.prototype.forEach.call(scope.querySelectorAll('.mm-tbl'), mmTblAlign);   /* 높이가 정해져야 줄 수를 안다 */
+}
 /* 상대 폰 것을 받아 왔는데 그때 적고 있었으면 — 손을 뗀 다음 다시 그린다 */
 function mmLaterRedraw(){
   if(!mmRedrawLater || !mmOpen) return;
   setTimeout(function(){ if(mmRedrawLater && mmOpen && !mmEditing()) mmDrawEditor(); }, 200);
+}
+
+/* ── 표 블록 ───────────────────────────────────────────────────────
+   칸을 누르면 바로 고친다(칸마다 글 칸). 칸에 커서가 있는 동안 위에 단추 줄이 뜬다 —
+   커서가 있는 칸을 기준으로 아래에 행 넣기 · 오른쪽에 열 넣기 · 그 행 지우기 · 그 열 지우기.
+   표 전체가 블록 한 줄(data.cells)이라 두 폰이 같은 때 고치면 나중 것이 표 전체를 이긴다(블록 단위).
+   엑셀 · 시트에서 여러 칸을 복사해 붙이면 칸마다 나눠 들어간다(탭 문자가 있을 때만). */
+var MM_COLW = 80;    /* 열 하나의 가장 좁은 너비(px) — 4열까지는 폰 폭에 들어가고, 넘으면 표만 옆으로 민다 */
+function mmCells(b){
+  var src = (b && b.data && Array.isArray(b.data.cells)) ? b.data.cells : [];
+  var rows = src.filter(Array.isArray).map(function(r){
+    return r.map(function(c){ return c == null ? '' : String(c); });
+  });
+  if(!rows.length) rows = [['']];
+  var w = Math.max.apply(null, rows.map(function(r){ return r.length; }).concat([1]));
+  rows.forEach(function(r){ while(r.length < w) r.push(''); });
+  return rows;
+}
+/* 엑셀에서 복사한 글(칸은 탭, 행은 줄바꿈, 줄바꿈이 든 칸은 "…" 로 감싼다)을 칸으로 나눈다 */
+function mmTsv(s){
+  s = String(s).replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  var rows = [[]], cell = '', i = 0, n = s.length, start = true;
+  function endCell(){ rows[rows.length - 1].push(cell); cell = ''; start = true; }
+  while(i < n){
+    var ch = s.charAt(i);
+    if(start && ch === '"'){
+      var j = i + 1, v = '', ok = false;
+      while(j < n){
+        if(s.charAt(j) === '"'){
+          if(s.charAt(j + 1) === '"'){ v += '"'; j += 2; continue; }
+          ok = j + 1 >= n || s.charAt(j + 1) === '\t' || s.charAt(j + 1) === '\n';
+          break;
+        }
+        v += s.charAt(j++);
+      }
+      if(ok){ cell = v; i = j + 1; start = false; continue; }
+    }
+    start = false;
+    if(ch === '\t') endCell();
+    else if(ch === '\n'){ endCell(); rows.push([]); }
+    else cell += ch;
+    i++;
+  }
+  endCell();
+  return rows;
+}
+/* 열마다 정렬을 정한다 — 어느 칸이든 세 줄 이상으로 늘어난 열은 그 열 전체를 왼쪽 정렬.
+   (긴 글을 가운데에 두면 줄 첫머리가 들쭉날쭉해서 읽기 어렵다. 두 줄까지는 가운데가 보기 좋다)
+   글자 수가 아니라 실제 줄 수로 본다 — 열이 많아 칸이 좁아지면 같은 글도 줄이 늘기 때문. */
+function mmTblAlign(tbl){
+  var body = tbl && tbl.tBodies[0];
+  if(!body || !body.rows.length) return;
+  var first = body.rows[0].cells[0] && body.rows[0].cells[0].firstChild;
+  if(!first || !first.offsetHeight) return;                  /* 아직 화면에 안 붙었다 — 붙은 뒤 다시 부른다 */
+  var cs = getComputedStyle(first), lh = parseFloat(cs.lineHeight) || 23;
+  var limit = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + lh * 2.5;
+  var long = {};
+  Array.prototype.forEach.call(body.rows, function(tr){
+    Array.prototype.forEach.call(tr.cells, function(td, c){ if(td.firstChild.offsetHeight > limit) long[c] = true; });
+  });
+  Array.prototype.forEach.call(body.rows, function(tr){
+    Array.prototype.forEach.call(tr.cells, function(td, c){ td.classList.toggle('mm-left', !!long[c]); });
+  });
+}
+function mmTableBlock(b, body){
+  var tb = el('div', 'mm-tb mm-ttb'), wrap = el('div', 'mm-tblw'), tbl = null, cur = null;
+  [['r+','행 넣기'], ['c+','열 넣기'], ['r-','행 지우기'], ['c-','열 지우기']].forEach(function(x){
+    var k = el('button', x[0].charAt(1) === '-' ? 'dan' : null, x[1]);
+    k.onclick = function(){ cmd(x[0]); };
+    tb.appendChild(k);
+  });
+  /* 단추를 눌러도 칸의 커서가 빠지지 않게(빠지면 폰 자판이 내려간다) */
+  tb.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  tb.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+
+  function draw(focus){
+    var cells = mmCells(b), w = cells[0].length, tbody = el('tbody');
+    tbl = el('table', 'mm-tbl');
+    tbl.style.width = '100%';
+    tbl.style.minWidth = (w * MM_COLW) + 'px';
+    cells.forEach(function(row, r){
+      var tr = el('tr');
+      row.forEach(function(v, c){
+        var td = el('td'), ta = el('textarea', 'mm-cell');
+        ta.rows = 1; ta.value = v; ta.dataset.r = r; ta.dataset.c = c;
+        td.appendChild(ta); tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    wrap.innerHTML = '';
+    wrap.appendChild(tbl);
+    if(wrap.isConnected) mmGrowAll(wrap);
+    mark();
+    if(focus){
+      var ta = tbl.querySelector('textarea[data-r="' + focus.r + '"][data-c="' + focus.c + '"]');
+      if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+    }
+  }
+  /* 화면의 칸 글자를 그대로 읽는다 — 적는 중에 상대 폰 것이 들어와 b.data 가 바뀌어도
+     화면에 보이는 표가 기준이다(블록 단위 합치기). */
+  function read(){
+    return Array.prototype.map.call(tbl.tBodies[0].rows, function(tr){
+      return Array.prototype.map.call(tr.cells, function(td){ return td.firstChild.value; });
+    });
+  }
+  function put(cells){ if(!b.data) b.data = {}; b.data.cells = cells; mmTouch(b); }
+  function mark(){
+    Array.prototype.forEach.call(tbl.querySelectorAll('td'), function(td){
+      var r = +td.firstChild.dataset.r, c = +td.firstChild.dataset.c;
+      td.classList.toggle('mm-cur', !!cur && r === cur.r && c === cur.c);
+      td.classList.toggle('mm-cr', !!cur && r === cur.r);
+      td.classList.toggle('mm-cc', !!cur && c === cur.c);
+    });
+  }
+  function undoTo(before){
+    return function(){ put(JSON.parse(before)); mmSave(); mmRedrawBlock(b.id); };
+  }
+  function cmd(k){
+    if(!cur) return;
+    var cells = read(), before = JSON.stringify(cells), h = cells.length, w = cells[0].length;
+    var r = cur.r, c = cur.c, to = { r:r, c:c }, msg = '';
+    if(k === 'r+'){ cells.splice(r + 1, 0, cells[0].map(function(){ return ''; })); to.r = r + 1; }
+    else if(k === 'c+'){ cells.forEach(function(row){ row.splice(c + 1, 0, ''); }); to.c = c + 1; }
+    else if(k === 'r-'){
+      if(h < 2){ toast('행이 하나뿐이라 지울 수 없습니다'); return; }
+      cells.splice(r, 1); to.r = Math.min(r, h - 2); msg = '행을 지웠습니다';
+    }else if(k === 'c-'){
+      if(w < 2){ toast('열이 하나뿐이라 지울 수 없습니다'); return; }
+      cells.forEach(function(row){ row.splice(c, 1); }); to.c = Math.min(c, w - 2); msg = '열을 지웠습니다';
+    }
+    put(cells); mmSave();
+    cur = to;
+    draw(to);
+    if(msg) mmSnack(msg, undoTo(before));
+  }
+
+  wrap.addEventListener('input', function(e){
+    if(!e.target.classList.contains('mm-cell')) return;
+    mmGrow(e.target);
+    mmTblAlign(tbl);
+    put(read()); mmSaveSoon();
+  });
+  wrap.addEventListener('focusin', function(e){
+    if(!e.target.classList.contains('mm-cell')) return;
+    cur = { r:+e.target.dataset.r, c:+e.target.dataset.c };
+    tb.classList.add('on');
+    mark();
+  });
+  wrap.addEventListener('focusout', function(){
+    setTimeout(function(){
+      if(body.contains(document.activeElement)) return;
+      cur = null; tb.classList.remove('on');
+      if(tbl) mark();
+      mmFlush();
+      mmLaterRedraw();
+    }, 150);
+  });
+  /* 칸 안의 빈 곳(옆 칸이 여러 줄이라 높아진 부분)을 눌러도 그 칸에 커서가 들어가게 */
+  wrap.addEventListener('click', function(e){
+    if(e.target.tagName === 'TD' && e.target.firstChild) e.target.firstChild.focus();
+  });
+  wrap.addEventListener('paste', function(e){
+    var ta = e.target;
+    if(!ta.classList.contains('mm-cell')) return;
+    var cd = e.clipboardData || window.clipboardData, t = cd && cd.getData('text/plain');
+    if(!t || t.indexOf('\t') < 0) return;           /* 탭이 없으면 그냥 이 칸에 글자로 */
+    e.preventDefault();
+    var rows = mmTsv(t), cells = read(), before = JSON.stringify(cells);
+    var r0 = +ta.dataset.r, c0 = +ta.dataset.c;
+    rows.forEach(function(row, i){
+      var r = r0 + i;
+      while(cells.length <= r) cells.push(cells[0].map(function(){ return ''; }));
+      row.forEach(function(v, j){
+        var c = c0 + j;
+        if(c >= cells[r].length) cells.forEach(function(x){ while(x.length <= c) x.push(''); });
+        cells[r][c] = v;
+      });
+    });
+    put(cells); mmSave();
+    var last = rows[rows.length - 1];
+    cur = { r:r0 + rows.length - 1, c:c0 + Math.max(0, last.length - 1) };
+    draw(cur);
+    mmSnack('표에 붙여 넣었습니다', undoTo(before));
+  });
+
+  draw(null);
+  body.appendChild(tb);
+  body.appendChild(wrap);
 }
 
 /* ── 창고(ourmemo.json)와 주고받기 — 가계부 맞추기와 같은 열쇠 · 같은 저장소 ── */
@@ -9114,6 +9335,13 @@ function memoBoot(){
       return;
     }
     if(syncReady() && Date.now() - mmLast > 30000) mmSyncNow();
+  });
+  /* 폰을 눕히는 등 화면 폭이 바뀌면 글 칸 높이를 다시 맞춘다(폭이 같으면 — 자판이 올라올 때 — 안 한다) */
+  var mmW = window.innerWidth;
+  window.addEventListener('resize', function(){
+    if(window.innerWidth === mmW) return;
+    mmW = window.innerWidth;
+    if(mmOpen) mmGrowAll($('#mm-blocks'));
   });
   if(syncReady()) setTimeout(mmSyncNow, 1500);   /* 가계부 맞추기가 먼저 돌게 조금 뒤에 */
 }
