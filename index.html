@@ -577,9 +577,12 @@ input.mm-inote{display:block;border:none;background:var(--line2);border-radius:8
 input.mm-inote:focus{outline:none}
 .mm-addnote{display:none;font-size:13px;font-weight:700;color:var(--accent);padding:0 0 7px}
 .mm-item.focus .mm-addnote.can{display:block}
-.mm-whos{flex:none;display:flex;gap:3px;margin-top:9px}
-.mm-who{width:20px;height:20px;border-radius:50%;font-size:10.5px;font-weight:800;line-height:1;
-  display:flex;align-items:center;justify-content:center;border:1.5px solid currentColor;color:var(--sub)}
+/* 적은 사람 · 체크한 사람 — 이름을 그대로 쓴 작은 이름표(2026-12-11 사용자 고름).
+   처음엔 이름 첫 글자만 동그라미에 넣었는데 「남」「아」가 어색하다는 의견. */
+.mm-whos{flex:none;display:flex;gap:4px;margin-top:8px}
+.mm-who{height:22px;padding:0 7px;border-radius:7px;font-size:12px;font-weight:800;line-height:1;
+  white-space:nowrap;display:flex;align-items:center;justify-content:center;
+  border:1.5px solid currentColor;color:var(--sub)}
 .mm-who.w0{color:var(--p0)}
 .mm-who.w1{color:var(--p1)}
 .mm-who.chk{color:#fff;background:var(--sub);border-color:var(--sub)}
@@ -1506,7 +1509,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-11 14:18';
+var APP_TOUCHED = '12-11 14:28';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8173,7 +8176,7 @@ function mmEsc(s){
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-/* ── 이 폰은 누구 것인가 · 이름 첫 글자 ─────────────────────────────── */
+/* ── 이 폰은 누구 것인가 · 이름 ─────────────────────────────── */
 function mmMe(){
   try{ var v = localStorage.getItem(MM_ME_KEY); return (v === '0' || v === '1') ? +v : -1; }
   catch(e){ return -1; }
@@ -8184,7 +8187,7 @@ function mmInit(w){ return (w === 0 || w === 1) ? (Array.from(mmName(w))[0] || '
 function mmPickMe(then){
   mmMenu('이 폰은 누구 폰인가요?', [0,1].map(function(w){
     return { e:mmInit(w), t:mmName(w), fn:function(){ mmSetMe(w); mmDrawList(); if(then) then(); } };
-  }), '체크 목록에 누가 적고 체크했는지 이름 첫 글자로 표시합니다.');
+  }), '체크 목록에 누가 적고 체크했는지 이름으로 표시합니다.');
 }
 
 /* ── 순서 ─────────────────────────────────────────────────────────── */
@@ -8384,7 +8387,7 @@ function mmDrawList(){
   if(me < 0){
     var c = el('div', 'card');
     c.appendChild(el('h2', null, '이 폰은 누구 폰인가요?'));
-    c.appendChild(el('div', 'tiny muted', '체크 목록에 누가 적고 체크했는지<br>이름 첫 글자로 표시합니다.'));
+    c.appendChild(el('div', 'tiny muted', '체크 목록에 누가 적고 체크했는지<br>이름으로 표시합니다.'));
     var ch = el('div', 'chips'); ch.style.marginTop = '12px';
     [0,1].forEach(function(w){
       var b = el('button', null, mmEsc(mmName(w)));
@@ -8759,7 +8762,7 @@ function mmSelChange(){
 
 /* ── 체크 목록 블록 ────────────────────────────────────────────────
    안 한 것은 위, 한 것은 아래 「완료 n개」로 접힌다(누르면 펼침).
-   줄마다 적은 사람 · 체크한 사람의 이름 첫 글자, 줄 밑에 덧글 한 줄.
+   줄마다 적은 사람 · 체크한 사람의 이름표, 줄 밑에 덧글 한 줄.
    여러 줄을 붙여 넣거나 줄바꿈을 치면 줄마다 따로 항목이 된다. */
 function mmCheckBlock(b, body){
   var all = mmItemsOf(b.id);
@@ -8790,7 +8793,7 @@ function mmCheckBlock(b, body){
 }
 function mmWho(w, cls){
   if(w !== 0 && w !== 1) return null;
-  var s = el('span', 'mm-who w' + w + (cls ? ' ' + cls : ''), mmEsc(mmInit(w)));
+  var s = el('span', 'mm-who w' + w + (cls ? ' ' + cls : ''), mmEsc(mmName(w)) + (cls === 'chk' ? ' ✓' : ''));
   s.title = mmName(w) + (cls === 'chk' ? ' 체크' : ' 적음');
   return s;
 }
