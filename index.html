@@ -526,6 +526,10 @@ select{appearance:none;-webkit-appearance:none;
   border-radius:var(--r2);padding:10px 12px 10px 15px;margin-bottom:8px}
 .mm-delrow .t{flex:1;min-width:0;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-delrow button{flex:none;font-size:14px;font-weight:700;color:var(--accent);padding:8px 6px}
+.mm-delrow .w{flex:1;min-width:0}
+.mm-delrow .s{font-size:12px;font-weight:600;color:var(--dim);margin-top:2px}
+.mm-delrow button.dan{color:var(--minus)}
+.mm-delnote{font-size:12px;color:var(--dim);text-align:center;margin:-4px 0 10px;line-height:1.5}
 .mm-link{display:block;width:100%;text-align:center;font-size:14px;font-weight:700;color:var(--sub);padding:12px 0}
 .mm-sync{text-align:center;font-size:13px;color:var(--dim);line-height:1.6;padding:6px 0 0;font-weight:600}
 .mm-sync.bad{color:var(--minus)}
@@ -660,6 +664,29 @@ textarea.mm-cell:focus{outline:none}
   font-size:16px;font-weight:700;color:var(--txt)}
 #mm-act .opt.dan{color:var(--minus)}
 #mm-act .opt .e{width:24px;text-align:center}
+/* 녹음 판 — 고르기 판과 같은 생김새로 아래에서 올라온다 */
+#mm-rec{position:fixed;inset:0;z-index:84;background:rgba(0,0,0,.45);display:none}
+#mm-rec.on{display:block}
+#mm-rec .box{position:absolute;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;text-align:center;
+  background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(18px + var(--safe-b))}
+#mm-rec .ttl{font-size:16px;font-weight:800;margin:2px 2px 4px;letter-spacing:-.4px;text-align:left}
+.mmr-time{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;margin:6px 0 2px}
+.mmr-msg{font-size:13px;color:var(--sub);line-height:1.55;min-height:40px;margin-bottom:12px}
+.mmr-btn{width:76px;height:76px;border-radius:50%;border:4px solid var(--line);background:var(--card);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.mmr-btn::after{content:'';width:30px;height:30px;border-radius:50%;background:#F04452;transition:all .15s}
+.mmr-btn.on::after{width:24px;height:24px;border-radius:6px}
+.mmr-btn:disabled{opacity:.4}
+#mmr-play{width:100%;margin:0 0 12px}
+/* 녹음 블록 */
+.mm-au{display:flex;align-items:flex-start;gap:10px;margin:7px 0 6px;padding:10px 12px;border-radius:12px;background:var(--line2)}
+.mm-au .ic{font-size:20px;line-height:1.3;flex:none}
+.mm-au .in{flex:1;min-width:0}
+.mm-au .meta{font-size:13px;font-weight:700;color:var(--sub)}
+.mm-au audio{display:block;width:100%;height:40px;margin-top:6px}
+.mm-au .msg{font-size:13px;color:var(--dim);margin-top:4px;line-height:1.5}
+.mm-au.wait audio{display:none}
+.mm-au:not(.wait) .msg{display:none}
 #mm-snack{position:fixed;left:50%;transform:translateX(-50%);z-index:86;display:none;align-items:center;gap:14px;
   background:#191F28;color:#fff;border-radius:14px;padding:10px 10px 10px 18px;font-size:15px;font-weight:700;
   white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.25)}
@@ -1391,6 +1418,19 @@ textarea.mm-cell:focus{outline:none}
 </div></div>
 <!-- 지운 것을 바로 되돌리는 줄 -->
 <div id="mm-snack"><span id="mm-snack-t"></span><button id="mm-snack-u">되돌리기</button></div>
+<!-- 메모 녹음 판 -->
+<div id="mm-rec"><div class="box">
+  <div class="ttl">녹음</div>
+  <div class="mmr-time" id="mmr-time">0:00</div>
+  <div class="mmr-msg" id="mmr-msg"></div>
+  <button class="mmr-btn" id="mmr-btn" aria-label="녹음"></button>
+  <audio id="mmr-play" controls preload="auto" style="display:none"></audio>
+  <div class="row2" id="mmr-after" style="display:none">
+    <button class="btn ghost" id="mmr-again" style="margin:0">다시 녹음</button>
+    <button class="btn pri" id="mmr-ok" style="margin:0">메모에 넣기</button>
+  </div>
+  <button class="btn ghost" id="mmr-x" style="margin:10px 0 0">취소</button>
+</div></div>
 <!-- 메모 사진 고르기(카메라 · 사진첩은 폰이 고르게 해 준다) -->
 <input type="file" id="mm-photo-in" accept="image/*" multiple style="display:none">
 <!-- 사진 위에 손가락으로 표시하기 -->
@@ -1583,7 +1623,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-12 09:19';
+var APP_TOUCHED = '12-13 14:07';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8242,6 +8282,10 @@ function storeRepoBytes(){
     return storeRepo.bytes;
   })['catch'](function(){ return null; });
 }
+function storeAudioCount(){
+  try{ return mmLive('blocks').filter(function(b){ return b.type === 'audio' && b.data && b.data.file; }).length; }
+  catch(e){ return 0; }
+}
 function storePhotoCount(){
   try{
     return mmLive('blocks').filter(function(b){
@@ -8271,7 +8315,7 @@ function drawStore(){
       var w = Math.min(100, Math.max(p > 0 ? 1.5 : 0, p * 100));
       h += '<div class="kv" style="padding:0"><b>GitHub 창고</b><b style="color:' + col + '">' + word + '</b></div>'
          + '<div class="prog" style="margin:8px 0 6px 0"><i style="width:' + w.toFixed(1) + '%;background:' + col + '"></i></div>'
-         + '<div class="tiny muted">1GB 중 ' + fmtSize(repo) + (n ? ' · 메모 사진 ' + n + '장' : '') + '</div>';
+         + '<div class="tiny muted">1GB 중 ' + fmtSize(repo) + (n ? ' · 메모 사진 ' + n + '장' : '') + (storeAudioCount() ? ' · 녹음 ' + storeAudioCount() + '개' : '') + '</div>';
     }
     h += '<div class="kv" style="padding:0;margin-top:16px"><b>이 폰</b><b>' + fmtSize(phone) + '</b></div>'
        + '<div class="tiny muted">가계부·메모·받아 둔 사진</div>'
@@ -8379,6 +8423,7 @@ $('#s-wipe').onclick=function(){
                         따로 올리고, 폰에는 IndexedDB(MM_IDB)에 둔다. 아래 「사진 파일」 참고.
               'draw'  — data = { file, w, h } 손그림. 그림도 사진처럼 memo-files/<file>(PNG)로 따로 둔다.
                         고칠 때마다 새 이름으로 올리고 file 만 바꾼다(올린 파일은 고치지 않는다).
+              'audio' — data = { file, dur(초), mime } 녹음. 사진처럼 memo-files/<file>(.m4a)로 따로 둔다.
      items  : { id, blockId, text, note, done, by, doneBy, pos, posAt, updated, deleted }
      by / doneBy : 0 · 1 = DB.people 의 몇 번째 사람인가. 이 폰이 누구 것인지는 MM_ME_KEY.
 
@@ -8388,6 +8433,7 @@ $('#s-wipe').onclick=function(){
      - 순서(pos)는 내용과 따로 시각(posAt)을 둔다 — 한 사람이 끌어 옮기는 사이
        다른 사람이 그 블록 글을 고쳐도 둘 다 남는다.
      - 지운 것은 지움표시(deleted)로 남긴다. 아예 빼면 상대 폰이 되살려 올린다.
+       지운 지 30일이 지나면 내용을 비운 껍데기(purged)만 남긴다 — 아래 「지운 것 완전히 지우기」.
      - 이 판이 모르는 목록·블록 종류(다음 단계에서 생길 것)도 그대로 받아 그대로 올린다.
    ============================================================================ */
 var MM_KEY = 'ourledger_memo_v1';
@@ -8575,7 +8621,7 @@ function mmNoteEmpty(n){
     if(b.type === 'text') return !mmPlain(b.data && b.data.html);
     if(b.type === 'check') return !mmItemsOf(b.id).some(function(i){ return (i.text || '').trim() || (i.note || '').trim(); });
     if(b.type === 'table') return !mmCells(b).some(function(r){ return r.some(function(c){ return c.trim(); }); });
-    if(b.type === 'draw') return !(b.data && b.data.file);
+    if(b.type === 'draw' || b.type === 'audio') return !(b.data && b.data.file);
     return false;
   });
 }
@@ -8605,6 +8651,7 @@ function mmPreview(n){
     }
     if(b.type === 'photo' && out.indexOf('📷 사진') < 0) out.push('📷 사진');
     if(b.type === 'draw' && b.data && b.data.file && out.indexOf('✍️ 손그림') < 0) out.push('✍️ 손그림');
+    if(b.type === 'audio' && b.data && b.data.file && out.indexOf('🎙 녹음') < 0) out.push('🎙 녹음');
   }
   return out.join('  ');
 }
@@ -8696,21 +8743,32 @@ function mmDrawList(){
     r.onclick = function(){ mmOpenNote(n.id); };
     host.appendChild(r);
   });
-  /* 지운 메모 — 되돌리기 줄을 놓쳤어도 다시 살릴 수 있게 */
-  var gone = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.auto; })
-    .sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); }).slice(0, 30);
+  /* 지운 메모 — 되돌리기 줄을 놓쳤어도 다시 살릴 수 있게.
+     지운 지 MM_PURGE_DAYS 일이 지나면 완전히 지워지므로(mmPurgeOld) 며칠 남았는지 같이 보여 준다. */
+  var goneAll = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.auto && !n.purged; })
+    .sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
+  var gone = goneAll.slice(0, 30);
   if(gone.length && !q){
-    var lk = el('button', 'mm-link', '지운 메모 ' + gone.length + '개 ' + (mmShowDel ? '▾' : '›'));
+    var lk = el('button', 'mm-link', '지운 메모 ' + goneAll.length + '개 ' + (mmShowDel ? '▾' : '›'));
     lk.onclick = function(){ mmShowDel = !mmShowDel; mmDrawList(); };
     host.appendChild(lk);
-    if(mmShowDel) gone.forEach(function(n){
-      var d = el('div', 'mm-delrow');
-      d.appendChild(el('div', 't', mmEsc((n.title || '').trim() || '제목 없음')));
-      var b = el('button', null, '되살리기');
-      b.onclick = function(){ n.deleted = false; mmTouch(n); mmSave(); toast('되살렸습니다'); mmDrawList(); };
-      d.appendChild(b);
-      host.appendChild(d);
-    });
+    if(mmShowDel){
+      host.appendChild(el('div', 'mm-delnote', '지운 지 ' + MM_PURGE_DAYS + '일이 지나면 두 폰에서 완전히 지워집니다.'));
+      gone.forEach(function(n){
+        var d = el('div', 'mm-delrow'), w = el('div', 'w');
+        w.appendChild(el('div', 't', mmEsc((n.title || '').trim() || '제목 없음')));
+        var left = Math.ceil(((+n.updated || 0) + MM_PURGE_DAYS * 864e5 - Date.now()) / 864e5);
+        w.appendChild(el('div', 's', left > 1 ? left + '일 뒤 완전히 지워짐' : '곧 완전히 지워짐'));
+        d.appendChild(w);
+        var b = el('button', null, '되살리기');
+        b.onclick = function(){ n.deleted = false; mmTouch(n); mmSave(); toast('되살렸습니다'); mmDrawList(); };
+        d.appendChild(b);
+        var x = el('button', 'dan', '완전히 지우기');
+        x.onclick = function(){ mmPurgeNow(n); };
+        d.appendChild(x);
+        host.appendChild(d);
+      });
+    }
   }
   host.appendChild(el('div', 'mm-sync', '')).id = 'mm-sync';
   mmDrawStatus();
@@ -8791,6 +8849,7 @@ function mmBlockEl(b){
   else if(b.type === 'table') mmTableBlock(b, body);
   else if(b.type === 'photo') mmPhotoBlock(b, body);
   else if(b.type === 'draw') mmDrawBlock(b, body);
+  else if(b.type === 'audio') mmAudioBlock(b, body);
   else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 블록입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
   box.appendChild(hd); box.appendChild(body);
   return box;
@@ -8810,7 +8869,7 @@ function mmBlockMenu(b){
   opts.push({ e:'🗑', t:'이 블록 지우기', dan:true, fn:function(){ mmDelBlock(b); } });
   if(b.type === 'photo') opts.unshift({ e:'✏️', t:'사진에 표시하기', fn:function(){ mmDrawOpen(b); } });
   if(b.type === 'draw') opts.unshift({ e:'✏️', t:'그림 고치기', fn:function(){ mmDrawOpen(b); } });
-  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진', draw:'손그림' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
+  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진', draw:'손그림', audio:'녹음' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
 }
 function mmMoveBlock(b, to){
   var bl = mmBlocksOf(b.noteId).filter(function(x){ return x !== b; });
@@ -8832,7 +8891,8 @@ function mmAddBlockMenu(){
     { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } },
     { e:'▦', t:'표', fn:function(){ mmAddBlock('table'); } },
     { e:'📷', t:'사진', fn:mmPickPhoto },
-    { e:'✍️', t:'손그림', fn:mmAddDraw }
+    { e:'✍️', t:'손그림', fn:mmAddDraw },
+    { e:'🎙', t:'녹음', fn:mmAddAudio }
   ],'메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
 }
 function mmAddBlock(type){
@@ -9468,6 +9528,11 @@ function mmB64(buf){
   for(i = 0; i < by.length; i += C) s += String.fromCharCode.apply(null, by.subarray(i, i + C));
   return btoa(s);
 }
+/* 파일 이름 끝으로 형식을 정한다 — 창고에서 받아 온 것은 형식 정보가 없다 */
+function mmFileType(name){
+  return /\.png$/i.test(name) ? 'image/png' : /\.m4a$/i.test(name) ? 'audio/mp4'
+       : /\.webm$/i.test(name) ? 'audio/webm' : /\.aac$/i.test(name) ? 'audio/aac' : 'image/jpeg';
+}
 function mmFileApi(name){ return '/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_DIR + '/' + name; }
 /* 창고에서 받아 와 폰에 둔다. 없으면(상대 폰이 아직 못 올림) null.
    메모 파일과 같은 길(ghApi, 내용이 base64 로 옴)로 받는다. GitHub 은 1MB 넘는 파일은 이 길로
@@ -9488,7 +9553,7 @@ function mmFileFetch(name){
     } }).then(function(w){ return w.ok ? w.arrayBuffer() : null; });
   }).then(function(buf){
     if(!buf || !buf.byteLength) return null;
-    var rec = { buf:buf, type:/\.png$/i.test(name) ? 'image/png' : 'image/jpeg' };
+    var rec = { buf:buf, type:mmFileType(name) };
     return mmIdb('f', 'readwrite', function(st){ st('f').put(rec, name); })
       .then(function(){ return rec; }, function(){ return rec; });
   })['catch'](function(){ return null; });
@@ -9514,7 +9579,7 @@ function mmUploadAll(){
       chain = chain.then(function(){ return mmFileRead(name); }).then(function(rec){
         var done = function(){ return mmIdb('up', 'readwrite', function(st){ st('up')['delete'](name); }); };
         if(!rec) return done();                     /* 폰에서 없어졌다 — 올릴 것이 없다 */
-        return ghApi(mmFileApi(name), { method:'PUT', body:{ message:'메모 사진 ' + todayStr(), content:mmB64(rec.buf) } })
+        return ghApi(mmFileApi(name), { method:'PUT', body:{ message:'메모 파일 ' + todayStr(), content:mmB64(rec.buf) } })
           .then(function(w){
             /* 422 + sha = 이미 올라가 있다(올리고 표시를 못 지운 채 꺼졌던 경우) */
             if(w.ok || (w.status === 422 && /sha/i.test((w.body && w.body.message) || ''))) return done();
@@ -9531,9 +9596,10 @@ function mmUploadAll(){
    대신 인터넷이 없을 때는 아직 안 본 사진이 「아직 받지 못했습니다」로 보인다. */
 /* 「아직 받지 못했습니다」로 떠 있는 사진을 다시 불러 본다 — 맞춘 뒤 · 인터넷이 다시 될 때 */
 function mmPhotoRetry(){
-  Array.prototype.forEach.call(document.querySelectorAll('#mm-blocks .mm-ph.wait'), function(fr){
+  Array.prototype.forEach.call(document.querySelectorAll('#mm-blocks .mm-ph.wait, #mm-blocks .mm-au.wait'), function(fr){
     var b = mmGet('blocks', fr.dataset.id);
-    if(b) mmPhotoLoad(b, fr);
+    if(!b || b.deleted) return;
+    if(b.type === 'audio') mmAudioLoad(b, fr); else mmPhotoLoad(b, fr);
   });
 }
 /* 사진 줄이기 — 긴 변 MM_PH_MAX, JPEG. 폰 사진의 회전 정보는 브라우저가 맞춰서 그려 준다. */
@@ -9609,21 +9675,187 @@ function mmPhotoBlock(b, body){
   body.appendChild(fr);
   mmPhotoLoad(b, fr);
 }
+/* 사진은 열 때 받으므로(2026-12-11) 인터넷이 없으면 못 받는다 — 그 경우를 따로 알려 준다.
+   w = 사진 · 그림 · 녹음 (셋 다 받침이 있어 「을」·「이」가 맞다) */
+function mmWaitMsg(w){
+  return (syncReady() && navigator.onLine === false)
+                     ? w + '을 아직 받지 못했습니다.<br>인터넷이 연결되면 저절로 보입니다.'
+       : syncReady() ? w + '을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
+                     : '이 폰에는 이 ' + w + '이 없습니다.<br>설정에서 동기화를 켜면 받아 옵니다.';
+}
 function mmPhotoLoad(b, fr){
   var name = b.data && b.data.file, msg = fr.querySelector('.mm-phmsg'), w = b.type === 'draw' ? '그림' : '사진';
   if(!name){ msg.textContent = w + ' 파일 정보가 없습니다.'; return; }
   mmFileUrl(name).then(function(u){
-    if(!u){
-      /* 사진은 열 때 받으므로(2026-12-11) 인터넷이 없으면 여기로 온다 — 그 경우를 따로 알려 준다 */
-      msg.innerHTML = (syncReady() && navigator.onLine === false)
-                                  ? w + '을 아직 받지 못했습니다.<br>인터넷이 연결되면 저절로 보입니다.'
-                    : syncReady() ? w + '을 아직 받지 못했습니다.<br>상대 폰에서 올라오면 저절로 보입니다.'
-                                  : '이 폰에는 이 ' + w + '이 없습니다.<br>설정에서 동기화를 켜면 받아 옵니다.';
-      return;
-    }
+    if(!u){ msg.innerHTML = mmWaitMsg(w); return; }
     var img = fr.querySelector('img');
     img.onload = function(){ fr.classList.remove('wait'); };
     img.src = u;
+  });
+}
+
+/* ── 녹음 블록 (2026-12-13) ──────────────────────────────────────
+   「＋ 블록 넣기 → 녹음」 → 아래에서 녹음 판이 올라온다. 누르면 녹음, 다시 누르면 멈춤 →
+   들어 보고 「메모에 넣기」. 파일은 사진과 같은 길로 다룬다(폰 IndexedDB + 창고 memo-files/<이름>).
+   두 폰 다 아이폰이라(사용자) MP4(AAC, .m4a)로 녹음한다 — 아이폰 Safari 가 쓰는 형식이고 서로 재생된다.
+   MP4 를 못 쓰는 브라우저(시험용 크롬 등)는 WebM 으로 녹음한다.
+   🚨 아이폰 홈 화면 앱에서 마이크를 한 번 쓰고 다시 열면 녹음이 안 된다는 개발자 보고가 있다(불확실).
+      그래서 녹음할 때마다 마이크를 새로 열고, 멈추면 바로 닫는다(붙잡아 두지 않는다).
+      앱이 뒤로 가면(다른 앱으로 넘어가면) 녹음을 멈추고 그때까지 것을 남긴다. */
+var MM_REC_MAX = 600;                       /* 최대 10분 — 넘으면 저절로 멈춘다(1분에 대략 0.5~1MB) */
+var mmRec = null;
+function mmRecMime(){
+  var c = ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'], i;
+  if(!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  for(i = 0; i < c.length; i++){ try{ if(MediaRecorder.isTypeSupported(c[i])) return c[i]; }catch(e){} }
+  return '';
+}
+function mmRecExt(mime){ return /webm/i.test(mime) ? 'webm' : /aac/i.test(mime) ? 'aac' : 'm4a'; }
+function mmDur(sec){ sec = Math.max(0, Math.round(+sec || 0)); return Math.floor(sec / 60) + ':' + pad2(sec % 60); }
+function mmAddAudio(){
+  if(mmMe() < 0){ mmPickMe(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
+    alert('이 폰(브라우저)에서는 녹음을 쓸 수 없습니다.'); return;
+  }
+  mmRec = { noteId:mmOpen, state:'idle', chunks:[], sec:0 };
+  mmRecDraw();
+  $('#mm-rec').classList.add('on');
+}
+function mmRecDraw(){
+  var r = mmRec; if(!r) return;
+  var btn = $('#mmr-btn'), msg = $('#mmr-msg'), pl = $('#mmr-play'), st = r.state;
+  $('#mmr-time').textContent = mmDur(r.sec);
+  btn.style.display = st === 'done' ? 'none' : '';
+  btn.classList.toggle('on', st === 'rec');
+  btn.disabled = (st === 'ask' || st === 'stopping');
+  btn.setAttribute('aria-label', st === 'rec' ? '녹음 멈추기' : '녹음 시작');
+  $('#mmr-after').style.display = st === 'done' ? '' : 'none';
+  pl.style.display = st === 'done' ? '' : 'none';
+  if(st === 'done'){ if(pl.getAttribute('src') !== r.url) pl.src = r.url; }
+  else if(pl.getAttribute('src')){ pl.pause(); pl.removeAttribute('src'); }
+  msg.innerHTML = st === 'idle'     ? '빨간 단추를 누르면 녹음을 시작합니다.<br>최대 10분까지 됩니다.'
+                : st === 'ask'      ? '마이크를 여는 중…'
+                : st === 'rec'      ? '녹음 중입니다.<br>다시 누르면 멈춥니다.'
+                : st === 'stopping' ? '정리하는 중…'
+                : st === 'done'     ? '들어 보고 「메모에 넣기」를 누르세요.'
+                : (r.err || '녹음하지 못했습니다.');
+}
+function mmRecStart(){
+  var r = mmRec; if(!r || r.state === 'rec' || r.state === 'ask') return;
+  if(r.url){ URL.revokeObjectURL(r.url); r.url = null; }
+  r.state = 'ask'; r.sec = 0; r.chunks = []; r.err = ''; mmRecDraw();
+  navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
+    if(mmRec !== r){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+    var mime = mmRecMime(), mr = null;
+    try{ mr = new MediaRecorder(stream, mime ? { mimeType:mime, audioBitsPerSecond:64000 } : undefined); }
+    catch(e){ try{ mr = new MediaRecorder(stream); }catch(e2){ mr = null; } }
+    r.stream = stream;
+    if(!mr) return mmRecFail('녹음을 시작하지 못했습니다.<br>앱을 완전히 껐다 켠 뒤 다시 해 보세요.');
+    r.mr = mr; r.mime = mr.mimeType || mime || 'audio/mp4';
+    mr.ondataavailable = function(ev){ if(ev.data && ev.data.size) r.chunks.push(ev.data); };
+    mr.onstop = function(){ mmRecStopped(r); };
+    mr.onerror = function(){ mmRecFail('녹음 중에 문제가 생겼습니다.<br>다시 해 보세요.'); };
+    mr.start(1000);
+    r.state = 'rec'; r.t0 = Date.now();
+    r.tick = setInterval(function(){
+      r.sec = Math.floor((Date.now() - r.t0) / 1000);
+      $('#mmr-time').textContent = mmDur(r.sec);
+      if(r.sec >= MM_REC_MAX){ mmRecStop(); toast('10분이 되어 녹음을 멈췄습니다'); }
+    }, 250);
+    mmRecDraw();
+  }, function(e){
+    mmRecFail(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+      ? '마이크를 쓰도록 허용되어 있지 않습니다.<br>마이크를 묻는 창에서 「허용」을 눌러 주세요.<br>그래도 안 되면<br>아이폰 설정 → Safari → 마이크를 확인해 주세요.'
+      : '마이크를 열지 못했습니다.<br>앱을 완전히 껐다 켠 뒤 다시 해 보세요.');
+  });
+}
+function mmRecStop(){
+  var r = mmRec; if(!r || r.state !== 'rec') return;
+  clearInterval(r.tick);
+  r.sec = Math.max(1, Math.floor((Date.now() - r.t0) / 1000));   /* 재생기도 버림으로 보여 준다 */
+  r.state = 'stopping'; mmRecDraw();
+  try{ r.mr.stop(); }catch(e){ mmRecStopped(r); }
+}
+/* 마이크를 닫는다 — 붙잡아 두면 아이폰 위쪽에 마이크 표시가 계속 남는다 */
+function mmRecRelease(r){
+  if(!r) return;
+  clearInterval(r.tick);
+  if(r.stream){ r.stream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); r.stream = null; }
+}
+function mmRecStopped(r){
+  mmRecRelease(r);
+  if(mmRec !== r || r.state === 'fail') return;
+  if(!r.chunks.length) return mmRecFail('녹음된 소리가 없습니다.<br>다시 해 보세요.');
+  r.blob = new Blob(r.chunks, { type:r.mime });
+  r.url = URL.createObjectURL(r.blob);
+  r.state = 'done'; mmRecDraw();
+}
+function mmRecFail(msg){
+  var r = mmRec; if(!r) return;
+  if(r.mr && r.mr.state === 'recording'){ r.mr.onstop = null; try{ r.mr.stop(); }catch(e){} }
+  mmRecRelease(r);
+  r.state = 'fail'; r.err = msg; mmRecDraw();
+}
+function mmRecClose(){
+  var r = mmRec; mmRec = null;
+  if(r){
+    if(r.mr && r.mr.state === 'recording'){ r.mr.onstop = null; try{ r.mr.stop(); }catch(e){} }
+    mmRecRelease(r);
+    if(r.url) URL.revokeObjectURL(r.url);
+  }
+  var pl = $('#mmr-play'); try{ pl.pause(); }catch(e){} pl.removeAttribute('src');
+  $('#mm-rec').classList.remove('on');
+}
+function mmRecCancel(){
+  var r = mmRec;
+  if(r && (r.state === 'rec' || r.state === 'done') && !confirm('녹음한 것을 버릴까요?')) return;
+  mmRecClose();
+}
+function mmRecSave(){
+  var r = mmRec; if(!r || !r.blob || r.saving) return;
+  r.saving = true;
+  var noteId = r.noteId, mime = String(r.mime).split(';')[0], name = uid() + '.' + mmRecExt(r.mime), sec = r.sec;
+  (r.blob.arrayBuffer ? r.blob.arrayBuffer() : new Response(r.blob).arrayBuffer()).then(function(buf){
+    return mmFileAdd(name, { buf:buf, type:mime }).then(function(){
+      var b = mmNewBlock(noteId, 'audio');
+      b.data = { file:name, dur:sec, mime:mime };
+      mmSave();
+      mmRecClose();
+      if(mmOpen === noteId){
+        var e = mmBlockEl(b);
+        $('#mm-blocks').appendChild(e);
+        setTimeout(function(){ e.scrollIntoView({ block:'nearest' }); }, 60);
+      }
+      toast('녹음을 넣었습니다');
+    });
+  })['catch'](function(e){
+    console.error(e); if(mmRec === r) r.saving = false;
+    alert('녹음을 저장하지 못했습니다.\n\n폰 저장 공간이 부족할 수 있습니다.');
+  });
+}
+function mmAudioBlock(b, body){
+  var d = b.data || {};
+  var fr = el('div', 'mm-au wait'); fr.dataset.id = b.id;
+  fr.appendChild(el('div', 'ic', '🎙'));
+  var inn = el('div', 'in'), who = (b.by === 0 || b.by === 1) ? (DB.people[b.by] || '') : '';
+  inn.appendChild(el('div', 'meta', '녹음 · ' + mmDur(d.dur) + (who ? ' · ' + mmEsc(who) : '')));
+  var au = el('audio'); au.controls = true; au.preload = 'metadata';
+  inn.appendChild(au);
+  inn.appendChild(el('div', 'msg', d.file ? '녹음을 불러오는 중…' : '녹음 파일 정보가 없습니다.'));
+  fr.appendChild(inn);
+  /* 아직 못 받은 녹음을 누르면 다시 받아 본다 */
+  fr.onclick = function(){ if(fr.classList.contains('wait')) mmAudioLoad(b, fr); };
+  body.appendChild(fr);
+  mmAudioLoad(b, fr);
+}
+function mmAudioLoad(b, fr){
+  var name = b.data && b.data.file, msg = fr.querySelector('.msg');
+  if(!name) return;
+  mmFileUrl(name).then(function(u){
+    if(!u){ msg.innerHTML = mmWaitMsg('녹음'); return; }
+    var au = fr.querySelector('audio');
+    if(au.getAttribute('src') !== u) au.src = u;
+    fr.classList.remove('wait');
   });
 }
 
@@ -9920,6 +10152,97 @@ function mmDrClose(save){
 
 /* ── 창고(ourmemo.json)와 주고받기 — 가계부 맞추기와 같은 열쇠 · 같은 저장소 ── */
 /* 남의 것(theirs)을 내 것(mine)에 합친다. 배열이면 이름을 몰라도 다 합친다. */
+/* ── 지운 것 완전히 지우기 (2026-12-13) ─────────────────────────────
+   예전에는 지운 메모·블록·줄에 지움표시만 붙고 **내용은 그대로** 두 폰과 창고에 남았다
+   (사용자: "지운메모는 언제완전히 사라져?" → 30일 뒤 + 바로 지우기 단추로 결정).
+   ➡️ 지운 지 MM_PURGE_DAYS 일이 지나면 **내용을 비운 껍데기**만 남긴다. 「지운 메모」의 「완전히 지우기」는 바로.
+   🚨 껍데기를 아예 빼면 안 된다 — 합치기는 줄마다 최신(updated)이 이기고 한쪽에만 있는 줄은 살리므로,
+      빼 버리면 상대 폰이 옛 내용을 다시 올려 **되살아난다.**
+      껍데기 = { id, deleted:true, purged:true, updated:비운 시각 } — 상대 폰의 옛 줄보다 최신이라 상대 폰도 비워진다.
+      noteId · blockId 는 뺀다 — 남기면 그 메모가 「방금 만진 것」으로 목록 맨 위로 올라온다(mmTouchedMap).
+   사진·손그림·녹음 블록은 파일 이름(file)만 남겨 두 폰이 각자 폰에 둔 파일을 지우고(mmFileGc),
+   창고 파일도 지운다(mmFileRemoteGc). 이름은 무작위 글자라 내용이 드러나지 않는다.
+   ⚠️ GitHub 의 옛 판 기록에는 남는다 — 그래서 창고 크기도 줄지 않는다. */
+var MM_PURGE_DAYS = 30;
+var MM_GONE_KEY = 'ourledger_memo_gone';    /* 이 폰에서 지운 파일 이름 — { 이름: 'l'(이 폰만) | 'r'(창고까지) } */
+function mmStub(r, file){
+  var keep = { id:r.id, deleted:true, purged:true, updated:Date.now() };
+  if(file) keep.file = file;
+  Object.keys(r).forEach(function(k){ delete r[k]; });
+  Object.keys(keep).forEach(function(k){ r[k] = keep[k]; });
+  return r;
+}
+function mmPurgeBlock(b){
+  (MM.items || []).forEach(function(it){ if(it && !it.purged && it.blockId === b.id) mmStub(it); });
+  mmStub(b, b.data && b.data.file);
+}
+function mmPurgeNote(n){
+  (MM.blocks || []).forEach(function(b){ if(b && !b.purged && b.noteId === n.id) mmPurgeBlock(b); });
+  mmStub(n);
+}
+/* 지운 지 오래된 것을 비운다. 비운 것의 수를 돌려준다. */
+function mmPurgeOld(now){
+  var cut = (now || Date.now()) - MM_PURGE_DAYS * 864e5, n = 0;
+  var old = function(x){ return x && x.deleted && !x.purged && (+x.updated || 0) < cut; };
+  MM.notes.forEach(function(x){ if(old(x)){ mmPurgeNote(x); n++; } });
+  MM.blocks.forEach(function(x){ if(old(x)){ mmPurgeBlock(x); n++; } });
+  MM.items.forEach(function(x){ if(old(x)){ mmStub(x); n++; } });
+  return n;
+}
+/* 「지운 메모」의 「완전히 지우기」 */
+function mmPurgeNow(n){
+  var files = mmBlocksOfAny(n.id).some(function(b){ return b.data && b.data.file; });
+  if(!confirm('「' + ((n.title || '').trim() || '제목 없음') + '」을 완전히 지울까요?\n\n'
+            + '두 폰에서 모두 지워지고 되살릴 수 없습니다.' + (files ? '\n사진·녹음 파일도 창고에서 지웁니다.' : ''))) return;
+  mmPurgeNote(n); mmSave(); mmFileGc();
+  toast('완전히 지웠습니다'); mmDrawList();
+}
+function mmBlocksOfAny(noteId){ return (MM.blocks || []).filter(function(b){ return b && !b.purged && b.noteId === noteId; }); }
+function mmGone(){
+  try{ var g = JSON.parse(localStorage.getItem(MM_GONE_KEY) || '{}'); return (g && typeof g === 'object') ? g : {}; }
+  catch(e){ return {}; }
+}
+function mmGoneSave(g){ try{ localStorage.setItem(MM_GONE_KEY, JSON.stringify(g)); }catch(e){} }
+/* 비운 블록이 쓰던 파일 — 아직 살아 있는(지움표시만 있는 것 포함) 블록이 같은 파일을 쓰면 빼 둔다 */
+function mmGoneFiles(){
+  var keep = {}, out = [];
+  (MM.blocks || []).forEach(function(b){ if(b && !b.purged && b.data && b.data.file) keep[b.data.file] = 1; });
+  (MM.blocks || []).forEach(function(b){ if(b && b.purged && b.file && !keep[b.file] && out.indexOf(b.file) < 0) out.push(b.file); });
+  return out;
+}
+/* 이 폰에 둔 파일을 지운다(못 올린 것이면 올리기 표시도) */
+function mmFileGc(){
+  var g = mmGone(), todo = mmGoneFiles().filter(function(n){ return !g[n]; });
+  if(!todo.length) return Promise.resolve(0);
+  todo.forEach(function(n){ if(mmUrls[n]){ URL.revokeObjectURL(mmUrls[n]); delete mmUrls[n]; } });
+  return mmIdb(['f','up'], 'readwrite', function(st){
+    todo.forEach(function(n){ st('f')['delete'](n); st('up')['delete'](n); });
+  }).then(function(){
+    var g2 = mmGone(); todo.forEach(function(n){ if(!g2[n]) g2[n] = 'l'; }); mmGoneSave(g2); return todo.length;
+  }, function(){ return 0; });
+}
+/* 창고의 파일을 지운다. 지우려면 파일마다 sha 가 있어야 해서 폴더 목록을 한 번 받는다.
+   두 폰이 같이 지워도 괜찮다 — 이미 없으면(목록에 없음 · 404) 지운 것으로 친다. */
+function mmFileRemoteGc(){
+  if(!syncReady()) return Promise.resolve(0);
+  var g = mmGone(), todo = mmGoneFiles().filter(function(n){ return g[n] !== 'r'; });
+  if(!todo.length) return Promise.resolve(0);
+  var dir = '/repos/' + syncCfg.owner + '/' + syncCfg.repo + '/contents/' + MM_DIR, done = 0;
+  return ghApi(dir).then(function(r){
+    if(r.status === 404){ todo.forEach(function(n){ g[n] = 'r'; }); mmGoneSave(g); return 0; }
+    if(!r.ok || !Array.isArray(r.body)) return 0;
+    var sha = {}, full = r.body.length >= 1000, chain = Promise.resolve();   /* 폴더 목록은 1000개까지만 온다 */
+    r.body.forEach(function(e){ if(e && e.name) sha[e.name] = e.sha; });
+    todo.forEach(function(n){
+      chain = chain.then(function(){
+        if(!sha[n]){ if(!full) g[n] = 'r'; return; }
+        return ghApi(mmFileApi(n), { method:'DELETE', body:{ message:'메모 파일 지움 ' + todayStr(), sha:sha[n] } })
+          .then(function(w){ if(w.ok || w.status === 404){ g[n] = 'r'; done++; } }, function(){});
+      });
+    });
+    return chain.then(function(){ mmGoneSave(g); return done; });
+  })['catch'](function(){ return 0; });
+}
 function mmMerge(mine, theirs){
   var rep = { added:0, changed:0 };
   if(!theirs || typeof theirs !== 'object') return rep;
@@ -9987,6 +10310,8 @@ function mmSyncNow(){
         mmNorm();
         if(rep.added || rep.changed){ got = true; mmStore(); }
       }
+      /* 창고 것까지 합친 뒤에 비운다 — 상대 폰이 그 사이 되살린 것을 먼저 받아 보려고 */
+      if(mmPurgeOld()){ got = true; mmStore(); }
       var out = JSON.stringify(MM);
       /* 올릴 것이 창고와 똑같으면 안 올린다 — 맞출 때마다 기록이 쌓이지 않게 */
       if((p.data && JSON.stringify(p.data) === out) || (p.fresh && !mmHasRows())){ mmShape = out; return {}; }
@@ -10005,9 +10330,11 @@ function mmSyncNow(){
     mmBusy = false;
     mmErr = (r && r.err) || '';
     if(!mmErr) mmLast = Date.now();
-    if(!mmErr && upFail) mmErr = '사진 ' + upFail + '장을 아직 올리지 못했습니다.\n다음에 저절로 다시 올립니다.';
+    if(!mmErr && upFail) mmErr = '사진·녹음 ' + upFail + '개를 아직 올리지 못했습니다.\n다음에 저절로 다시 올립니다.';
     if(got) mmAfterRemote();
     if(!(r && r.err)) mmPhotoRetry();   /* 전부 미리 받지 않는다 — 화면에 떠 있는 것만 다시 받아 본다 */
+    /* 완전히 지운 블록의 파일 — 이 폰 것을 먼저, 그다음 창고 것 */
+    if(!(r && r.err)) mmFileGc().then(function(){ return mmFileRemoteGc(); });
     mmDrawStatus();
     if(mmAgain){ mmAgain = false; mmSchedule(400); }
     return r;
@@ -10049,6 +10376,14 @@ function mmOnSave(){
 /* ── 켜기 ─────────────────────────────────────────────────────────── */
 function memoBoot(){
   mmLoad();
+  /* 동기화를 안 켠 폰도 30일 지난 것은 비운다(켠 폰은 맞출 때 또 본다) */
+  if(mmPurgeOld()) mmStore();
+  mmFileGc();
+  $('#mmr-btn').onclick = function(){ if(mmRec && mmRec.state === 'rec') mmRecStop(); else mmRecStart(); };
+  $('#mmr-again').onclick = function(){ if(mmRec){ mmRec.state = 'idle'; mmRec.sec = 0; mmRecDraw(); } };
+  $('#mmr-ok').onclick = mmRecSave;
+  $('#mmr-x').onclick = mmRecCancel;
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && mmRec && mmRec.state === 'rec') mmRecStop(); });
   $('#mm-q').addEventListener('input', function(){ mmQ = this.value; mmDrawList(); });
   $('#mm-me').onclick = function(){ mmPickMe(); };
   $('#mm-back').onclick = mmCloseNote;
