@@ -42,6 +42,9 @@
   --p1:#DB2777; --p1-soft:#FFF0F6;
   /* 공동(둘 다) — 남편 파랑·아내 주황과 안 겹치는 보라. 회색은 「없는 것」처럼 보여 안 쓴다. */
   --p2:#8B5CF6; --p2-soft:#F1ECFE;
+  /* 다른 폰에서 바뀐 메모 표시(2026-12-14) — 가계부 알림(파랑)과 갈리게 보라. 메모도 둘이 같이 쓰는 것이라 「공동」 보라 계열.
+     글자는 --p2 보다 조금 짙게 — 연보라 바탕 위 14px 굵은 글씨 대비 3.7 → 4.9 */
+  --mm:#7C3AED; --mm-soft:#F1ECFE;
   --warn-bg:#FFF8E7; --warn-txt:#8A6100;
   --nav-h:64px; --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);   /* 시계·노치가 차지하는 높이 */
@@ -73,6 +76,7 @@
     --p0:#4D93FF; --p0-soft:#16243A;
     --p1:#FF6BA8; --p1-soft:#3A1428;
     --p2:#A78BFA; --p2-soft:#211A3A;
+    --mm:#B69CFF; --mm-soft:#211A3A;
     --warn-bg:#2E260F; --warn-txt:#F2D28A;
   }
 }
@@ -88,6 +92,7 @@
     --p0:#4D93FF; --p0-soft:#16243A;
     --p1:#FF6BA8; --p1-soft:#3A1428;
     --p2:#A78BFA; --p2-soft:#211A3A;
+    --mm:#B69CFF; --mm-soft:#211A3A;
     --warn-bg:#2E260F; --warn-txt:#F2D28A;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -139,6 +144,9 @@ select{appearance:none;-webkit-appearance:none;
 /* 탭이 5개가 되면서 글자가 좁아진다. 줄바꿈을 막아 두 줄로 깨지지 않게 한다. */
 #nav button{white-space:nowrap}
 #nav button.on{color:var(--accent)}
+/* 다른 폰에서 바뀐 메모가 있으면 메모 탭에 보라 점 */
+#nav button[data-go="memo"]{position:relative}
+#nav button.mmdot::after{content:'';position:absolute;top:9px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--mm)}
 
 
 /* ── 일정 달력 ────────────────────────────────────────────────
@@ -238,7 +246,11 @@ select{appearance:none;-webkit-appearance:none;
 .new-alert{display:flex;align-items:center;gap:9px;width:100%;text-align:left;
   margin:0 0 12px;padding:12px 16px;border-radius:var(--r2);
   background:var(--accent-soft);color:var(--accent);font-size:14.5px;font-weight:700}
-.new-alert .grow{flex:1}
+.new-alert .grow{flex:1;min-width:0}
+/* 다른 폰에서 바뀐 메모 — 가계부 알림(파랑) 바로 아래, 보라 */
+.new-alert.mm-alert{background:var(--mm-soft);color:var(--mm)}
+.new-alert .sub{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-top:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .leg{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 10px;margin-bottom:16px;padding:0 2px}
 .leg span{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--sub);
   font-weight:600;white-space:nowrap}
@@ -520,6 +532,9 @@ select{appearance:none;-webkit-appearance:none;
 .mm-row:active{opacity:.6}
 .mm-row .t{font-size:16px;font-weight:800;letter-spacing:-.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-row .t.none{color:var(--dim)}
+/* 다른 폰에서 바뀐 메모 — 제목 앞 보라 점 + 무엇이 바뀌었나 */
+.mm-row.chg .t::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mm);margin:0 7px 2px 0;vertical-align:middle}
+.mm-row .chgt{font-size:12.5px;font-weight:700;color:var(--mm);margin-top:4px}
 .mm-row .p{font-size:13.5px;color:var(--sub);margin-top:3px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;font-weight:500}
 .mm-delrow{display:flex;align-items:center;gap:10px;background:var(--card);border:var(--cardline);
@@ -547,6 +562,10 @@ input.mm-title::placeholder{color:var(--dim)}
 .mm-handle{flex:none;width:28px;min-height:42px;color:var(--dim);font-size:15px;line-height:42px;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .mm-bbody{flex:1;min-width:0}
+/* 메모 안 — 다른 폰에서 새로 들어온·고친 블록과 줄. 메모를 닫으면 사라진다 */
+.mm-blk.hi .mm-bbody{background:var(--mm-soft);box-shadow:inset 3px 0 0 var(--mm);border-radius:8px;padding-left:9px}
+.mm-item.hi{background:var(--mm-soft);box-shadow:inset 3px 0 0 var(--mm);border-radius:8px;padding:0 4px 0 8px;margin-bottom:2px}
+.mm-hitag{flex:none;margin-top:10px;font-size:11.5px;font-weight:800;color:var(--mm);white-space:nowrap}
 body.mm-nosel{user-select:none;-webkit-user-select:none}
 .mm-unknown{font-size:14px;color:var(--dim);padding:11px 0}
 
@@ -712,6 +731,8 @@ textarea.mm-cell:focus{outline:none}
       background:none;border:0;padding:0 0 9px 0;font-weight:700"></button>
     <!-- 🆕 2026-09-14 — 다른 폰에서 새로 적은 내역이 있으면 여기 뜬다. 눌러야만(홈에서 확인해야만) 사라진다. -->
     <button class="new-alert" id="h-new-alert" style="display:none"></button>
+    <!-- 🆕 2026-12-14 — 다른 폰에서 바뀐 메모(보라). 그 메모를 열어야 줄어든다. -->
+    <button class="new-alert mm-alert" id="h-mm-alert" style="display:none"></button>
     <div class="monthbar" id="h-monthbar" style="margin-bottom:12px">
       <button id="h-prev">‹</button>
       <div class="ym num" id="h-ym"></div>
@@ -1623,7 +1644,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-13 14:07';
+var APP_TOUCHED = '12-14 09:40';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -2932,6 +2953,7 @@ function renderHome(){
   }
 
   drawNewAlert();
+  mmNewDraw();
 
   /* 「어디에 많이 썼나」는 2026-09-01 에 📊 통계 화면으로 옮겼다 — renderBars() 는
      이제 drawStat() 에서만 부른다. */
@@ -8197,9 +8219,11 @@ function syncWhen(ts){
 /* 지금 상태를 한 줄로. 홈과 설정이 같은 말을 쓰게 여기 한 곳에서 만든다. */
 function syncLabel(){
   if(!syncReady())  return { txt:'동기화 꺼짐',  bad:false, off:true };
-  if(syncBusy)      return { txt:'동기화 중…',   bad:false };
-  if(syncCfg.err)   return { txt:'동기화 실패',  bad:true };
-  return { txt:'동기화 완료 · ' + syncWhen(syncCfg.last), bad:false };
+  /* 메모도 같이 본다(2026-12-14) — 하나라도 맞추는 중이면 「중」, 실패면 어느 쪽인지 */
+  if(syncBusy || mmBusy) return { txt:'동기화 중…',   bad:false };
+  if(syncCfg.err)   return { txt:'동기화 실패',  bad:true, err:syncCfg.err };
+  if(mmErr)         return { txt:'메모 동기화 실패', bad:true, err:mmErr };
+  return { txt:'가계부·메모 동기화 완료 · ' + syncWhen(syncCfg.last), bad:false };
 }
 /* 홈의 상태 줄과 설정의 카드를 같이 갱신한다. */
 function drawSync(){
@@ -8221,7 +8245,7 @@ function drawSync(){
   off.style.display='none'; on.style.display='';
   var h = '창고 <b>' + syncCfg.owner + ' / ' + syncCfg.repo + '</b><br>'
         + '<b style="color:' + (st.bad ? 'var(--minus)' : 'inherit') + '">' + st.txt + '</b>';
-  if(st.bad && syncCfg.err) h += '<br><span class="muted">' + String(syncCfg.err).replace(/\n/g,'<br>') + '</span>';
+  if(st.bad && st.err) h += '<br><span class="muted">' + String(st.err).replace(/\n/g,'<br>') + '</span>';
   $('#sy-state').innerHTML = h;
 }
 /* 예전 이름으로 부르는 곳이 있어도 같이 동작하게 둔다. */
@@ -8325,7 +8349,11 @@ function drawStore(){
     box.dataset.drawn = '1';
   });
 }
-$('#h-sync').onclick = function(){ syncNow(false).then(drawSync); };
+/* 홈의 동기화 줄을 누르면 가계부와 메모를 같이 맞춘다 */
+$('#h-sync').onclick = function(){
+  syncNow(false).then(drawSync);
+  mmSyncNow().then(function(r){ drawSync(); if(r && r.err) alert('메모를 맞추지 못했습니다.\n\n' + r.err); });
+};
 $('#sy-on').onclick = function(){
   var tk = ($('#sy-token').value || '').trim();
   var rp = ($('#sy-repo').value || '').trim();
@@ -8740,6 +8768,8 @@ function mmDrawList(){
     r.appendChild(el('div', 't' + ((n.title || '').trim() ? '' : ' none'), mmEsc((n.title || '').trim() || '제목 없음')));
     var p = mmPreview(n);
     if(p) r.appendChild(el('div', 'p', mmEsc(p)));
+    var ni = mmNewInfo(n.id);
+    if(ni){ r.classList.add('chg'); r.appendChild(el('div', 'chgt', mmEsc(ni.label))); }
     r.onclick = function(){ mmOpenNote(n.id); };
     host.appendChild(r);
   });
@@ -8796,6 +8826,10 @@ function mmNew(){
 function mmOpenNote(id){
   if(mmMe() < 0){ mmPickMe(function(){ mmOpenNote(id); }); return; }
   mmOpen = id;
+  /* 다른 폰에서 바뀐 것 — 열면 「봤다」로 치고 지운다. 표시는 닫을 때까지 남긴다(새 메모는 전부 새것이라 표시 안 함) */
+  var ne = mmNewMap[id];
+  mmHi = (ne && !ne.nn && ne.hi) ? JSON.parse(JSON.stringify(ne.hi)) : {};
+  if(ne){ delete mmNewMap[id]; mmNewSave(); mmNewDraw(); }
   mmSnackHide();
   $('#mm-sheet').style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -8810,6 +8844,7 @@ function mmCloseNote(){
   /* 아무것도 안 적고 나온 메모는 조용히 치운다(지운 메모 목록에도 안 보이게 auto 표시) */
   if(n && !n.deleted && mmNoteEmpty(n)){ n.deleted = true; n.auto = true; mmTouch(n); mmSave(); }
   mmOpen = null;
+  mmHi = {};
   $('#mm-sheet').style.display = 'none';
   document.body.style.overflow = '';
   mmMenuClose();
@@ -8844,6 +8879,7 @@ function mmBlockEl(b){
   hd.setAttribute('aria-label', '끌어서 옮기기 · 눌러서 고르기');
   mmDragInit(hd, box, b);
   var body = el('div', 'mm-bbody');
+  if(mmHi[b.id] && b.type !== 'check') box.classList.add('hi');
   if(b.type === 'text') mmTextBlock(b, body);
   else if(b.type === 'check') mmCheckBlock(b, body);
   else if(b.type === 'table') mmTableBlock(b, body);
@@ -9189,7 +9225,10 @@ function mmItemRow(b, it){
     row.remove();
     mmSnack('항목을 지웠습니다', function(){ it.deleted = false; mmTouch(it); mmSave(); mmRedrawBlock(b.id); });
   };
-  row.appendChild(cb); row.appendChild(mid); row.appendChild(whos); row.appendChild(del);
+  row.appendChild(cb); row.appendChild(mid);
+  /* 빈 줄은 표시하지 않는다(상대가 적는 중이던 줄) */
+  if(mmHi[it.id] && ((it.text || '').trim() || (it.note || '').trim())){ row.classList.add('hi'); row.appendChild(el('span', 'mm-hitag', mmHi[it.id] === 'n' ? '새로' : '고침')); }
+  row.appendChild(whos); row.appendChild(del);
   return row;
 }
 /* 줄에서 손을 뗐을 때 — 아무것도 안 적은 줄은 치운다 */
@@ -10243,7 +10282,122 @@ function mmFileRemoteGc(){
     return chain.then(function(){ mmGoneSave(g); return done; });
   })['catch'](function(){ return 0; });
 }
-function mmMerge(mine, theirs){
+/* ── 다른 폰에서 바뀐 메모 (2026-12-14) ─────────────────────────────
+   홈의 보라 줄 · 아래 메모 탭의 보라 점 · 메모 목록의 보라 점과 「새 줄 2 · 고침 1」 · 메모 안 「새로/고침」 표시.
+   무엇을 세나(사용자 결정)
+     ✔ 상대 폰이 새로 만든 메모 · 새 줄 · 고친 글/표/줄/제목 · 넣은 사진/손그림/녹음
+     ✘ 체크(완료 표시)만 바뀐 것 — 장 보면서 하나씩 체크할 때마다 뜨면 시끄럽다
+     ✘ 지운 것 · 순서만 바꾼 것 · 빈 줄
+   이 폰에 메모가 하나도 없을 때의 맞추기(처음)는 전부 새것이라 세지 않는다(가계부 「새로」와 같은 규칙).
+   🚨 폰마다 따로 둔다(MM 에 넣지 않는다) — 넣으면 창고로 올라가 상대 폰에도 뜬다.
+   그 메모를 열면 「봤다」로 치고 지운다. 메모 안 표시는 열어 둔 동안만 남고 닫으면 사라진다.
+   { 메모id: { t:마지막으로 바뀐 시각, nn:1(새 메모), ti:1(제목 고침), hi:{ 블록·줄id: 'n'(새로)|'e'(고침) } } } */
+var MM_NEW_KEY = 'ourledger_memo_new_v1';
+var mmNewMap = {};
+var mmHi = {};          /* 지금 열어 둔 메모에서 표시할 블록·줄 */
+function mmNewLoad(){
+  try{ var o = JSON.parse(localStorage.getItem(MM_NEW_KEY) || '{}'); mmNewMap = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }
+  catch(e){ mmNewMap = {}; }
+}
+function mmNewSave(){ try{ localStorage.setItem(MM_NEW_KEY, JSON.stringify(mmNewMap)); }catch(e){} }
+/* 합친 뒤에 부른다 — 줄이 어느 메모 것인지 블록을 봐야 해서. chg = [{ k, a:전|null, b:후 }] */
+function mmNewCollect(chg){
+  var blk = {}, now = Date.now(), dirty = false, open = false;
+  MM.blocks.forEach(function(b){ if(b && b.id) blk[b.id] = b; });
+  function mark(noteId, id, kind){
+    if(!noteId) return;
+    /* 열어 둔 메모는 지금 보고 있으니 세지 않고 화면 표시만 */
+    if(noteId === mmOpen){ if(id && id !== 'title' && kind !== 'N' && !mmHi[id]){ mmHi[id] = kind; open = true; } return; }
+    var e = mmNewMap[noteId] || (mmNewMap[noteId] = { t:0, hi:{} });
+    e.t = now; dirty = true;
+    if(kind === 'N') e.nn = 1;
+    else if(id === 'title') e.ti = 1;
+    else if(!e.hi[id]) e.hi[id] = kind;
+  }
+  chg.forEach(function(c){
+    var a = c.a, b = c.b;
+    if(!b || b.deleted || b.purged) return;            /* 지운 것은 세지 않는다 */
+    var fresh = !a || a.deleted;                         /* 새로 생겼거나 되살아난 것 */
+    if(c.k === 'notes'){
+      if(fresh) mark(b.id, null, 'N');
+      else if((a.title || '') !== (b.title || '')) mark(b.id, 'title', 'e');
+    }
+    else if(c.k === 'blocks'){
+      if(b.type === 'check') return;                     /* 체크 목록 틀 — 안의 줄로 센다 */
+      if(fresh) mark(b.noteId, b.id, 'n');
+      else if(JSON.stringify(a.data || null) !== JSON.stringify(b.data || null)) mark(b.noteId, b.id, 'e');
+    }
+    else if(c.k === 'items'){
+      var bl = blk[b.blockId], nid = bl && bl.noteId;
+      if(fresh) mark(nid, b.id, 'n');
+      else if((a.text || '') !== (b.text || '') || (a.note || '') !== (b.note || '')) mark(nid, b.id, 'e');
+      /* 체크(done)만 바뀐 것은 세지 않는다 */
+    }
+  });
+  /* 그사이 지워진 메모는 치운다 */
+  Object.keys(mmNewMap).forEach(function(id){
+    var n = mmGet('notes', id);
+    if(!n || n.deleted || n.purged){ delete mmNewMap[id]; dirty = true; }
+  });
+  if(dirty) mmNewSave();
+  return open;
+}
+/* 메모 하나에 대해 보여 줄 것 — 셀 것이 없으면 null */
+function mmNewInfo(noteId){
+  var e = mmNewMap[noteId]; if(!e || !MM) return null;
+  var n = mmGet('notes', noteId); if(!n || n.deleted || n.purged) return null;
+  if(e.nn) return mmNoteEmpty(n) ? null : { t:e.t || 0, nn:true, label:'새 메모' };
+  var c = { add:0, ed:e.ti ? 1 : 0, ph:0, dr:0, au:0 };
+  Object.keys(e.hi || {}).forEach(function(id){
+    var k = e.hi[id], it = mmGet('items', id), b;
+    if(it){
+      b = mmGet('blocks', it.blockId);
+      if(it.deleted || it.purged || !b || b.deleted || b.purged) return;
+      if(k === 'n'){ if((it.text || '').trim()) c.add++; }
+      else c.ed++;
+      return;
+    }
+    b = mmGet('blocks', id);
+    if(!b || b.deleted || b.purged || b.noteId !== noteId) return;
+    if(k === 'n' && b.type === 'photo') c.ph++;
+    else if(k === 'n' && b.type === 'draw') c.dr++;
+    else if(k === 'n' && b.type === 'audio') c.au++;
+    else c.ed++;
+  });
+  var parts = [];
+  if(c.add) parts.push('새 줄 ' + c.add);
+  if(c.ed)  parts.push('고침 ' + c.ed);
+  if(c.ph)  parts.push('사진 ' + c.ph);
+  if(c.dr)  parts.push('손그림 ' + c.dr);
+  if(c.au)  parts.push('녹음 ' + c.au);
+  return parts.length ? { t:e.t || 0, nn:false, label:parts.join(' · ') } : null;
+}
+function mmNewList(){
+  var out = [];
+  Object.keys(mmNewMap).forEach(function(id){ var i = mmNewInfo(id); if(i){ i.id = id; out.push(i); } });
+  return out.sort(function(a, b){ return b.t - a.t; });
+}
+/* 홈의 보라 줄과 메모 탭의 보라 점 */
+function mmNewDraw(){
+  if(!MM) return;
+  var L = mmNewList();
+  var nav = document.querySelector('#nav button[data-go="memo"]');
+  if(nav) nav.classList.toggle('mmdot', L.length > 0);
+  var al = $('#h-mm-alert'); if(!al) return;
+  if(!L.length){ al.style.display = 'none'; return; }
+  var allNew = L.every(function(x){ return x.nn; }), anyNew = L.some(function(x){ return x.nn; });
+  var what = allNew ? '새로 적은 메모' : anyNew ? '바뀐 메모' : '고친 메모';
+  var names = L.slice(0, 2).map(function(x){
+    var n = mmGet('notes', x.id); return ((n && n.title) || '').trim() || '제목 없음';
+  }).join(' · ') + (L.length > 2 ? ' 외 ' + (L.length - 2) + '개' : '');
+  al.innerHTML = '<span>📝</span><span class="grow">다른 폰에서 ' + what + ' ' + L.length + '개'
+               + '<span class="sub">' + mmEsc(names) + '</span></span><span>›</span>';
+  al.style.display = '';
+  /* 하나면 그 메모를 바로 연다. 여럿이면 메모 탭(보라 점이 붙은 것이 바뀐 것) */
+  al.onclick = function(){ var one = L.length === 1 ? L[0].id : null; go('memo'); if(one) mmOpenNote(one); };
+}
+/* onChg(k, 전, 후) — 상대 것이 들어와 바뀐 줄마다 부른다(새 줄이면 전 = null). 다른 폰에서 바뀐 메모 표시에 쓴다. */
+function mmMerge(mine, theirs, onChg){
   var rep = { added:0, changed:0 };
   if(!theirs || typeof theirs !== 'object') return rep;
   Object.keys(theirs).forEach(function(k){
@@ -10255,7 +10409,11 @@ function mmMerge(mine, theirs){
     tl.forEach(function(tr){
       if(!tr || !tr.id) return;
       var j = at[tr.id];
-      if(j === undefined){ at[tr.id] = ml.length; ml.push(JSON.parse(JSON.stringify(tr))); rep.added++; return; }
+      if(j === undefined){
+        at[tr.id] = ml.length; ml.push(JSON.parse(JSON.stringify(tr))); rep.added++;
+        if(onChg) onChg(k, null, ml[ml.length - 1]);
+        return;
+      }
       var m = ml[j], before = JSON.stringify(m);
       var base = (+tr.updated || 0) > (+m.updated || 0) ? tr : m;
       var posSrc = (+tr.posAt || 0) > (+m.posAt || 0) ? tr : m;
@@ -10267,6 +10425,7 @@ function mmMerge(mine, theirs){
       Object.keys(m).forEach(function(key){ delete m[key]; });
       Object.keys(merged).forEach(function(key){ m[key] = merged[key]; });
       rep.changed++;
+      if(onChg) onChg(k, JSON.parse(before), m);
     });
   });
   if((+theirs.v || 0) > (+mine.v || 0)) mine.v = +theirs.v;
@@ -10299,15 +10458,18 @@ function mmSyncNow(){
   if(!syncReady()) return Promise.resolve({ off:true });
   if(mmBusy){ mmAgain = true; return Promise.resolve({ skip:true }); }
   mmFlush();
-  mmBusy = true; mmDrawStatus();
+  mmBusy = true; mmDrawStatus(); drawSync();
   var tries = 0, got = false, upFail = 0;
   function round(){
     tries++;
     return mmPull().then(function(p){
       if(p.err) return { err:p.err };
       if(p.data){
-        var rep = mmMerge(MM, p.data);
+        /* 이 폰에 메모가 하나도 없었으면(처음 맞추기) 전부 새것이라 세지 않는다 */
+        var chg = [], had = mmHasRows();
+        var rep = mmMerge(MM, p.data, had ? function(k, a, b){ chg.push({ k:k, a:a, b:b }); } : null);
         mmNorm();
+        if(chg.length) mmNewCollect(chg);
         if(rep.added || rep.changed){ got = true; mmStore(); }
       }
       /* 창고 것까지 합친 뒤에 비운다 — 상대 폰이 그 사이 되살린 것을 먼저 받아 보려고 */
@@ -10335,7 +10497,7 @@ function mmSyncNow(){
     if(!(r && r.err)) mmPhotoRetry();   /* 전부 미리 받지 않는다 — 화면에 떠 있는 것만 다시 받아 본다 */
     /* 완전히 지운 블록의 파일 — 이 폰 것을 먼저, 그다음 창고 것 */
     if(!(r && r.err)) mmFileGc().then(function(){ return mmFileRemoteGc(); });
-    mmDrawStatus();
+    mmDrawStatus(); drawSync(); mmNewDraw();
     if(mmAgain){ mmAgain = false; mmSchedule(400); }
     return r;
   }
@@ -10376,9 +10538,11 @@ function mmOnSave(){
 /* ── 켜기 ─────────────────────────────────────────────────────────── */
 function memoBoot(){
   mmLoad();
+  mmNewLoad();
   /* 동기화를 안 켠 폰도 30일 지난 것은 비운다(켠 폰은 맞출 때 또 본다) */
   if(mmPurgeOld()) mmStore();
   mmFileGc();
+  mmNewDraw();     /* 홈은 메모를 읽기 전에 그려졌으므로 여기서 한 번 더 */
   $('#mmr-btn').onclick = function(){ if(mmRec && mmRec.state === 'rec') mmRecStop(); else mmRecStart(); };
   $('#mmr-again').onclick = function(){ if(mmRec){ mmRec.state = 'idle'; mmRec.sec = 0; mmRecDraw(); } };
   $('#mmr-ok').onclick = mmRecSave;
