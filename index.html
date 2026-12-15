@@ -1644,7 +1644,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-14 12:35';
+var APP_TOUCHED = '12-14 09:40';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -10645,10 +10645,6 @@ window.addEventListener('pageshow', function(e){ if(e.persisted) onAppVisible();
 if(guideNeeded()) openGuide();
 /* 메모는 가계부가 다 뜬 다음에 켠다. 메모 쪽에서 무슨 일이 나도 가계부는 이미 떠 있다. */
 try{ memoBoot(); }catch(e){ console.error(e); }
-/* 앱 파일을 폰에 한 벌 보관해 신호가 약해도 흰 화면 없이 뜨게 한다 — 자세한 것은 sw.js (2026-12-14) */
-if('serviceWorker' in navigator && window.isSecureContext){
-  try{ navigator.serviceWorker.register('./sw.js')['catch'](function(e){ console.error(e); }); }catch(e){ console.error(e); }
-}
 </script>
 </body>
 </html>
