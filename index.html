@@ -526,6 +526,24 @@ select{appearance:none;-webkit-appearance:none;
    모든 이름표를 mm- 로 시작해 기존 화면 규칙과 섞이지 않게 한다.
    ============================================================ */
 .mm-q{margin-bottom:12px}
+/* 찾기 결과(2026-12-15) — 메모마다 카드 하나, 찾은 줄마다 누르는 줄 하나 */
+.mm-fsum{font-size:12.5px;font-weight:700;color:var(--sub);margin:0 4px 8px}
+.mm-fnote{background:var(--card);border:var(--cardline);border-radius:var(--r2);margin-bottom:8px;padding:4px 0 6px;overflow:hidden}
+.mm-fnote button{display:block;width:100%;text-align:left;color:var(--txt)}
+.mm-fnote button:active{background:var(--line2)}
+.mm-fnote mark{background:rgba(255,210,0,.42);color:inherit;border-radius:3px;padding:0 1px}
+.mm-ft{font-size:16px;font-weight:800;letter-spacing:-.4px;padding:9px 15px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-ft.none{color:var(--dim)}
+.mm-fnote button.mm-fhit{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);padding:7px 15px;font-weight:500}
+.mm-fhit .s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-fhit .k{flex:none;font-size:11px;font-weight:800;line-height:1;padding:4px 6px;border-radius:6px;
+  color:var(--sub);background:var(--line2);border:1px solid var(--line)}
+.mm-fnote button.mm-fmore{font-size:13px;font-weight:700;color:var(--accent);padding:6px 15px 6px}
+/* 찾은 곳으로 갔을 때 잠깐 노랗게 — 끝나면 원래 바탕으로 돌아간다(100% 칸을 안 적어서) */
+@keyframes mmFound{0%,55%{background-color:rgba(255,210,0,.45)}}
+.mm-found{animation:mmFound 2.6s ease-out}
+@keyframes mmFade{0%,55%{opacity:1}100%{opacity:0}}
+.mm-fmark{position:absolute;pointer-events:none;background:rgba(255,210,0,.45);border-radius:4px;animation:mmFade 2.6s ease-out forwards}
 .mm-grp{font-size:13px;font-weight:800;color:var(--sub);margin:14px 4px 7px;letter-spacing:-.3px}
 .mm-row{display:block;width:100%;text-align:left;background:var(--card);border:var(--cardline);
   border-radius:var(--r2);padding:13px 15px;margin-bottom:8px;color:var(--txt)}
@@ -667,6 +685,11 @@ textarea.mm-cell:focus{outline:none}
 .mm-ph.mm-pap .mm-phmsg{color:#8B95A1}
 .mm-ph.blank .mm-phmsg{display:flex;font-size:15px}
 .mm-ph.blank img{display:none}
+/* 사진 · 손그림 · 녹음 아래 제목 칸 */
+input.mm-cap{display:block;width:100%;border:none;border-bottom:1px solid transparent;background:transparent;border-radius:0;
+  padding:2px 2px 8px;margin:0;font-size:15px;font-weight:600;color:var(--txt)}
+input.mm-cap::placeholder{color:var(--dim);font-weight:500}
+input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
 .mm-ttb{flex-wrap:wrap}
 .mm-ttb button{padding:7px 9px}
 .mm-ttb button.dan{color:var(--minus)}
@@ -1644,7 +1667,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-14 09:40';
+var APP_TOUCHED = '12-15 15:54';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8649,19 +8672,9 @@ function mmNoteEmpty(n){
     if(b.type === 'text') return !mmPlain(b.data && b.data.html);
     if(b.type === 'check') return !mmItemsOf(b.id).some(function(i){ return (i.text || '').trim() || (i.note || '').trim(); });
     if(b.type === 'table') return !mmCells(b).some(function(r){ return r.some(function(c){ return c.trim(); }); });
-    if(b.type === 'draw' || b.type === 'audio') return !(b.data && b.data.file);
+    if(b.type === 'draw' || b.type === 'audio') return !(b.data && (b.data.file || (b.data.cap || '').trim()));
     return false;
   });
-}
-/* 메모 안의 글자 전부 — 찾기용 */
-function mmNoteText(n){
-  var s = [n.title || ''];
-  mmBlocksOf(n.id).forEach(function(b){
-    if(b.type === 'text') s.push(mmPlain(b.data && b.data.html));
-    if(b.type === 'check') mmItemsOf(b.id).forEach(function(i){ s.push(i.text || '', i.note || ''); });
-    if(b.type === 'table') mmCells(b).forEach(function(r){ s.push(r.join(' ')); });
-  });
-  return s.join('\n');
 }
 function mmPreview(n){
   var out = [], bl = mmBlocksOf(n.id), i;
@@ -8749,16 +8762,19 @@ function mmDrawList(){
     c.appendChild(ch);
     host.appendChild(c);
   }
-  var tm = mmTouchedMap(), q = mmQ.trim().toLowerCase();
-  var notes = mmLive('notes').filter(function(n){
-    return !q || mmNoteText(n).toLowerCase().indexOf(q) >= 0;
-  }).sort(function(a, b){
+  var tm = mmTouchedMap(), q = mmQ.trim();
+  var notes = mmLive('notes').sort(function(a, b){
     if(!!a.pin !== !!b.pin) return a.pin ? -1 : 1;
     return (tm[b.id] || 0) - (tm[a.id] || 0);
   });
+  if(q){
+    mmDrawFound(host, notes, q);
+    host.appendChild(el('div', 'mm-sync', '')).id = 'mm-sync';
+    mmDrawStatus();
+    return;
+  }
   if(!notes.length){
-    host.appendChild(el('div', 'empty', q ? '찾는 메모가 없습니다.'
-      : '메모가 없습니다.<br>오른쪽 아래 ＋ 를 눌러 새 메모를 만드세요.'));
+    host.appendChild(el('div', 'empty', '메모가 없습니다.<br>오른쪽 아래 ＋ 를 눌러 새 메모를 만드세요.'));
   }
   var pinned = notes.some(function(n){ return n.pin; }), headed = {};
   notes.forEach(function(n){
@@ -8778,7 +8794,7 @@ function mmDrawList(){
   var goneAll = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.auto && !n.purged; })
     .sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
   var gone = goneAll.slice(0, 30);
-  if(gone.length && !q){
+  if(gone.length){
     var lk = el('button', 'mm-link', '지운 메모 ' + goneAll.length + '개 ' + (mmShowDel ? '▾' : '›'));
     lk.onclick = function(){ mmShowDel = !mmShowDel; mmDrawList(); };
     host.appendChild(lk);
@@ -8810,6 +8826,203 @@ function mmDrawStatus(){
   if(mmBusy){ s.textContent = '메모를 맞추는 중…'; return; }
   if(mmErr){ s.classList.add('bad'); s.innerHTML = '메모 맞추기 실패<br>' + mmEsc(mmErr).replace(/\n/g, '<br>'); return; }
   s.textContent = mmLast ? '두 폰의 메모를 맞췄습니다' : '';
+}
+
+/* ── 메모 찾기 (2026-12-15) ─────────────────────────────────────────
+   목록 위 「메모 찾기」 칸에 적으면 목록 대신 **찾은 곳**을 메모별로 보여 준다.
+   찾는 곳: 메모 제목 · 글 · 체크 목록의 줄과 덧글 · 표 칸 · 사진/손그림/녹음의 제목(data.cap).
+   찾은 줄을 누르면 그 메모를 열고 그 자리로 내려가 노랗게 잠깐 비춘다.
+   🔑 글자를 읽기만 한다 — 메모 · 블록 · 줄은 하나도 고치지 않는다.
+   대소문자는 가리지 않는다. 맥에서 붙여 온 글처럼 한글이 자모로 갈라져 저장돼 있어도
+   찾히게 NFC 로 맞춘 뒤 비교한다. */
+var mmQMore = {};                            /* 「n곳 더 보기」를 펼친 메모 — 찾는 글자를 바꾸면 접힌다 */
+var mmTxtCache = {};                         /* 글 블록 html → 글자(줄바꿈 포함). 글자를 칠 때마다 다시 풀지 않게 */
+function mmNfc(s){ s = String(s == null ? '' : s); try{ return s.normalize('NFC'); }catch(e){ return s; } }
+/* 소문자로 — 글자 수가 안 바뀌게 한 글자씩(찾은 자리를 원래 글에 그대로 쓴다) */
+function mmFold(s){
+  var out = '', i, c, l;
+  for(i = 0; i < s.length; i++){ c = s.charAt(i); l = c.toLowerCase(); out += l.length === 1 ? l : c; }
+  return out;
+}
+/* 글 블록의 글자 — 줄(div · 제목 · <br>)마다 \n 을 넣는다. 화면의 글 칸도 같은 규칙으로 읽어서
+   「몇 번째로 찾은 것」이 목록과 화면에서 똑같이 맞는다(mmFindRange). segs 를 주면 글자 조각 자리를 적는다. */
+function mmTextOf(root, segs){
+  var raw = '', ok = true;
+  function nl(){ if(raw && raw.charAt(raw.length - 1) !== '\n') raw += '\n'; }
+  (function walk(n){
+    for(var c = n.firstChild; c; c = c.nextSibling){
+      if(c.nodeType === 3){
+        var v = mmNfc(c.nodeValue);
+        if(v.length !== c.nodeValue.length) ok = false;       /* 자모가 합쳐져 글자 수가 바뀜 → 자리는 못 짚는다 */
+        if(segs) segs.push({ n:c, at:raw.length, len:c.nodeValue.length });
+        raw += v;
+      }else if(c.nodeType === 1){
+        if(c.tagName === 'BR'){ raw += '\n'; continue; }
+        var blk = /^(DIV|P|H[1-6]|LI|UL|OL)$/.test(c.tagName);
+        if(blk) nl();
+        walk(c);
+        if(blk) nl();
+      }
+    }
+  })(root);
+  return { raw:raw, ok:ok };
+}
+function mmTextRaw(b){
+  var h = (b.data && b.data.html) || '', c = mmTxtCache[b.id];
+  if(c && c.h === h) return c.raw;
+  var t = document.createElement('template');
+  t.innerHTML = mmClean(h);
+  var raw = mmTextOf(t.content).raw;
+  mmTxtCache[b.id] = { h:h, raw:raw };
+  return raw;
+}
+/* 메모 하나에서 찾은 곳 — 줄 하나에 한 번씩. occ = 그 블록 안에서 앞에 몇 번 나왔나(글 블록 자리 짚기용) */
+function mmHits(n, q){
+  var hits = [];
+  function scan(str, base){
+    var occ = 0;
+    mmNfc(str).split('\n').forEach(function(line){
+      var f = mmFold(line), at = f.indexOf(q), c = 0, p = at;
+      if(at < 0) return;
+      while(p >= 0){ c++; p = f.indexOf(q, p + q.length); }
+      var h = { line:line, at:at, occ:occ, len:q.length };
+      for(var k in base) h[k] = base[k];
+      hits.push(h);
+      occ += c;
+    });
+  }
+  scan(n.title || '', { k:'title' });
+  mmBlocksOf(n.id).forEach(function(b){
+    if(b.type === 'text') scan(mmTextRaw(b), { k:'text', b:b.id });
+    else if(b.type === 'check'){
+      var its = mmItemsOf(b.id);
+      its.filter(function(i){ return !i.done; }).concat(its.filter(function(i){ return i.done; })).forEach(function(i){
+        scan(i.text || '', { k:'item', b:b.id, i:i.id, done:!!i.done });
+        scan(i.note || '', { k:'inote', b:b.id, i:i.id, done:!!i.done });
+      });
+    }
+    else if(b.type === 'table') mmCells(b).forEach(function(row, r){
+      row.forEach(function(v, c){ scan(v, { k:'cell', b:b.id, r:r, c:c }); });
+    });
+    else if(b.type === 'photo' || b.type === 'draw' || b.type === 'audio') scan((b.data && b.data.cap) || '', { k:'cap', b:b.id, t:b.type });
+  });
+  return hits;
+}
+/* 찾은 줄 — 찾은 글자 앞은 조금만 남기고, 찾은 글자는 노랗게 */
+function mmSnip(h){
+  var s = Math.max(0, h.at - 10), pre = h.line.slice(s, h.at);
+  if(s > 0) pre = '…' + pre.replace(/^\s+/, '');
+  else pre = pre.replace(/^\s+/, '');
+  return mmEsc(pre) + '<mark>' + mmEsc(h.line.slice(h.at, h.at + h.len)) + '</mark>' + mmEsc(h.line.slice(h.at + h.len, h.at + h.len + 120));
+}
+var MM_KIND = { photo:'사진', draw:'손그림', audio:'녹음' };
+function mmDrawFound(host, notes, raw){
+  var q = mmFold(mmNfc(raw)), groups = [], total = 0;
+  notes.forEach(function(n){ var h = mmHits(n, q); if(h.length){ groups.push({ n:n, h:h }); total += h.length; } });
+  if(!groups.length){ host.appendChild(el('div', 'empty', '찾는 메모가 없습니다.')); return; }
+  host.appendChild(el('div', 'mm-fsum', '메모 ' + groups.length + '개 · ' + total + '곳'));
+  groups.forEach(function(g){
+    var n = g.n, card = el('div', 'mm-fnote'), th = g.h[0].k === 'title' ? g.h[0] : null;
+    var title = (n.title || '').trim();
+    var tb = el('button', 'mm-ft' + (title ? '' : ' none'), th ? mmSnip(th) : mmEsc(title || '제목 없음'));
+    tb.onclick = function(){ mmGoto(n.id, th); };
+    card.appendChild(tb);
+    var rest = g.h.filter(function(h){ return h.k !== 'title'; });
+    var show = mmQMore[n.id] ? rest : rest.slice(0, 3);
+    show.forEach(function(h){
+      var r = el('button', 'mm-fhit');
+      if(h.k === 'cap') r.appendChild(el('span', 'k', MM_KIND[h.t]));
+      if(h.k === 'inote') r.appendChild(el('span', 'k', '덧글'));
+      var pre = h.k === 'item' ? (h.done ? '✓ ' : '☐ ') : h.k === 'cell' ? '▦ ' : '';
+      r.appendChild(el('span', 's', mmEsc(pre) + mmSnip(h)));
+      r.onclick = function(){ mmGoto(n.id, h); };
+      card.appendChild(r);
+    });
+    if(rest.length > show.length){
+      var m = el('button', 'mm-fmore', '이 메모에서 ' + (rest.length - show.length) + '곳 더 보기');
+      m.onclick = function(){ mmQMore[n.id] = 1; mmDrawList(); };
+      card.appendChild(m);
+    }
+    host.appendChild(card);
+  });
+}
+/* 찾은 곳으로 — 메모를 열고 그 자리를 화면에 보이게 한 뒤 노랗게 잠깐 비춘다 */
+function mmGoto(id, h){
+  if(mmMe() < 0){ mmPickMe(function(){ mmGoto(id, h); }); return; }
+  var a = document.activeElement;
+  if(a && a.blur && a !== document.body) a.blur();        /* 찾기 칸의 자판을 내린다 */
+  if(h && h.done) mmDoneOpen[h.b] = true;                 /* 완료한 줄이면 「완료 n개」를 펼쳐 둔다 */
+  mmOpenNote(id);
+  if(mmOpen !== id || !h) return;
+  setTimeout(function(){ if(mmOpen === id) mmShowHit(h); }, 30);
+}
+function mmShowHit(h){
+  var body = $('#mm-body'), be = null, tgt = null, rg = null, see = null;
+  if(h.k === 'title') tgt = $('#mm-title');
+  else{
+    be = $('#mm-blocks .mm-blk[data-id="' + h.b + '"]');
+    if(!be) return;
+    if(h.k === 'text'){ var ed = be.querySelector('.mm-text'); rg = ed && mmFindRange(ed, h); tgt = ed; }
+    else if(h.k === 'item' || h.k === 'inote') tgt = be.querySelector('.mm-item[data-id="' + h.i + '"]');
+    else if(h.k === 'cell'){ var ta = be.querySelector('textarea.mm-cell[data-r="' + h.r + '"][data-c="' + h.c + '"]'); tgt = ta && ta.parentNode; }
+    else if(h.k === 'cap'){ tgt = be.querySelector('.mm-cap'); see = be; }      /* 사진·그림·녹음은 블록째 보이게 */
+    if(!tgt) tgt = be;
+  }
+  /* 세로 — 찾은 곳이 화면 위쪽 1/3 쯤에 오게. 블록째 보일 때는 블록 위가 화면 위에 오게(다 들어가면) */
+  var br = body.getBoundingClientRect(), r = (rg || see || tgt).getBoundingClientRect();
+  if(see && r.height < br.height - 80) body.scrollTop += r.top - br.top - 12;
+  else if(see) body.scrollTop += tgt.getBoundingClientRect().bottom - br.bottom + 40;
+  else body.scrollTop += r.top - br.top - Math.max(60, br.height * 0.3);
+  /* 가로 — 표가 옆으로 긴 경우 그 칸이 가운데 오게 */
+  if(h.k === 'cell' && tgt !== be){
+    var w = tgt.closest('.mm-tblw');
+    if(w) w.scrollLeft = Math.max(0, tgt.offsetLeft - (w.clientWidth - tgt.offsetWidth) / 2);
+  }
+  if(rg) mmFlashRange(rg, tgt.parentNode); else mmFlash(tgt);
+}
+/* 화면의 글 칸에서 occ 번째로 나온 자리 */
+function mmFindRange(ed, h){
+  var segs = [], t = mmTextOf(ed, segs);
+  if(!t.ok) return null;
+  var f = mmFold(t.raw), q = mmFold(mmNfc(h.line.slice(h.at, h.at + h.len))), p = -1, k;
+  for(k = 0; k <= h.occ; k++){ p = f.indexOf(q, p < 0 ? 0 : p + q.length); if(p < 0) return null; }
+  function at(i, end){
+    for(var j = 0; j < segs.length; j++){
+      var sg = segs[j];
+      if(i > sg.at + sg.len || (i === sg.at + sg.len && !end)) continue;
+      if(i >= sg.at) return { n:sg.n, o:i - sg.at };
+    }
+    return null;
+  }
+  var a = at(p, false), z = at(p + q.length, true);
+  if(!a || !z) return null;
+  try{ var rg = document.createRange(); rg.setStart(a.n, a.o); rg.setEnd(z.n, z.o); return rg; }catch(e){ return null; }
+}
+function mmFlash(e){
+  e.classList.remove('mm-found'); void e.offsetWidth; e.classList.add('mm-found');
+  setTimeout(function(){ e.classList.remove('mm-found'); }, 2700);
+}
+/* 글 칸 안의 글자 몇 개만 비춘다 — 글 칸 위에 반투명 노란 상자를 얹었다 치운다(글은 안 건드린다) */
+function mmFlashRange(rg, host){
+  var hr = host.getBoundingClientRect(), made = [], boxes = [];
+  host.style.position = 'relative';
+  /* 굵게 등으로 글자가 조각나 있으면 상자가 여러 개 나온다 — 같은 줄에 붙은 것은 하나로 합친다 */
+  Array.prototype.forEach.call(rg.getClientRects(), function(r){
+    if(!r.width) return;
+    var p = boxes[boxes.length - 1];
+    if(p && Math.abs(p.t - r.top) < 3 && r.left - p.r < 3 && r.left >= p.l){
+      p.r = Math.max(p.r, r.right); p.b = Math.max(p.b, r.bottom); return;
+    }
+    boxes.push({ l:r.left, t:r.top, r:r.right, b:r.bottom });
+  });
+  boxes.forEach(function(x){
+    var d = el('div', 'mm-fmark');
+    d.style.left = (x.l - hr.left - 2) + 'px'; d.style.top = (x.t - hr.top - 1) + 'px';
+    d.style.width = (x.r - x.l + 4) + 'px'; d.style.height = (x.b - x.t + 2) + 'px';
+    host.appendChild(d); made.push(d);
+  });
+  if(!made.length){ mmFlash(rg.startContainer.parentNode.closest('.mm-text') || host); return; }
+  setTimeout(function(){ made.forEach(function(d){ if(d.parentNode) d.parentNode.removeChild(d); }); }, 2700);
 }
 
 /* ── 새 메모 · 열기 · 닫기 ────────────────────────────────────────── */
@@ -9700,6 +9913,21 @@ function mmPhotoPicked(files){
       (made.length ? '' : '폰 저장 공간이 부족하거나, 열 수 없는 사진입니다.\n') + '다른 사진으로 다시 해 보세요.');
   });
 }
+/* 사진 · 손그림 · 녹음 아래 한 줄 제목 칸(2026-12-15) — 찾기에 쓰인다. 적으면 b.data.cap 에 둔다
+   (적기 전에는 아무것도 저장하지 않는다 — 옛 블록은 그대로). */
+function mmCapEl(b){
+  var c = el('input', 'mm-cap'); c.type = 'text'; c.maxLength = 80;
+  c.value = (b.data && b.data.cap) || '';
+  c.placeholder = (MM_KIND[b.type] || '') + ' 제목';
+  c.setAttribute('enterkeyhint', 'done');
+  c.addEventListener('input', function(){ if(!b.data) b.data = {}; b.data.cap = c.value; mmTouch(b); mmSaveSoon(); });
+  c.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); c.blur(); } });
+  c.addEventListener('blur', function(){
+    if(b.data && b.data.cap && !b.data.cap.trim()){ c.value = ''; b.data.cap = ''; mmTouch(b); mmSaveSoon(); }
+    setTimeout(mmLaterRedraw, 150);
+  });
+  return c;
+}
 function mmPhotoBlock(b, body){
   var d = b.data || {}, W = +d.w || 4, H = +d.h || 3;
   var fr = el('div', 'mm-ph wait'); fr.dataset.id = b.id;
@@ -9712,6 +9940,7 @@ function mmPhotoBlock(b, body){
   /* 아직 못 받은 사진을 누르면 다시 받아 본다 */
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
+  body.appendChild(mmCapEl(b));
   mmPhotoLoad(b, fr);
 }
 /* 사진은 열 때 받으므로(2026-12-11) 인터넷이 없으면 못 받는다 — 그 경우를 따로 알려 준다.
@@ -9885,6 +10114,7 @@ function mmAudioBlock(b, body){
   /* 아직 못 받은 녹음을 누르면 다시 받아 본다 */
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmAudioLoad(b, fr); };
   body.appendChild(fr);
+  body.appendChild(mmCapEl(b));
   mmAudioLoad(b, fr);
 }
 function mmAudioLoad(b, fr){
@@ -9963,6 +10193,7 @@ function mmDrawBlock(b, body){
   if(!d.file) fr.classList.add('blank');
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
+  body.appendChild(mmCapEl(b));
   if(d.file) mmPhotoLoad(b, fr);
 }
 
@@ -10165,7 +10396,7 @@ function mmDrClose(save){
     return;
   }
   if(!dr.marks.length && !dr.base){                 /* 모두 지우고 완료 = 빈 종이 */
-    dr.b.data = { w:dr.W, h:dr.H };
+    dr.b.data = mmKeepCap(dr.b, { w:dr.W, h:dr.H });
     mmTouch(dr.b); mmSave();
     mmDr = null; $('#mm-draw').classList.remove('on', 'paper'); $('#mmd-img').removeAttribute('src');
     if(mmOpen === dr.b.noteId) mmRedrawBlock(dr.b.id);
@@ -10176,7 +10407,7 @@ function mmDrClose(save){
     var name = uid() + '.png';
     return mmFileAdd(name, { buf:buf, type:'image/png' }).then(function(){
       mmUrls[name] = URL.createObjectURL(new Blob([buf], { type:'image/png' }));
-      dr.b.data = { file:name, w:dr.W, h:dr.H };
+      dr.b.data = mmKeepCap(dr.b, { file:name, w:dr.W, h:dr.H });
       mmTouch(dr.b); mmSave();
       dr.busy = false;
       shut();
@@ -10188,6 +10419,9 @@ function mmDrClose(save){
     alert('그림을 저장하지 못했습니다.\n\n폰 저장 공간이 부족할 수 있습니다.\n그린 것은 아직 화면에 남아 있습니다.');
   });
 }
+
+/* 그림을 새로 저장해 data 를 바꿔 끼울 때 적어 둔 제목은 옮겨 담는다 */
+function mmKeepCap(b, d){ if(b.data && b.data.cap) d.cap = b.data.cap; return d; }
 
 /* ── 창고(ourmemo.json)와 주고받기 — 가계부 맞추기와 같은 열쇠 · 같은 저장소 ── */
 /* 남의 것(theirs)을 내 것(mine)에 합친다. 배열이면 이름을 몰라도 다 합친다. */
@@ -10548,7 +10782,7 @@ function memoBoot(){
   $('#mmr-ok').onclick = mmRecSave;
   $('#mmr-x').onclick = mmRecCancel;
   document.addEventListener('visibilitychange', function(){ if(document.hidden && mmRec && mmRec.state === 'rec') mmRecStop(); });
-  $('#mm-q').addEventListener('input', function(){ mmQ = this.value; mmDrawList(); });
+  $('#mm-q').addEventListener('input', function(){ mmQ = this.value; mmQMore = {}; mmDrawList(); });
   $('#mm-me').onclick = function(){ mmPickMe(); };
   $('#mm-back').onclick = mmCloseNote;
   $('#mm-pin').onclick = function(){
