@@ -45,6 +45,8 @@
   /* 다른 폰에서 바뀐 메모 표시(2026-12-14) — 가계부 알림(파랑)과 갈리게 보라. 메모도 둘이 같이 쓰는 것이라 「공동」 보라 계열.
      글자는 --p2 보다 조금 짙게 — 연보라 바탕 위 14px 굵은 글씨 대비 3.7 → 4.9 */
   --mm:#7C3AED; --mm-soft:#F1ECFE;
+  /* 다른 폰에서 바뀐 일정(2026-12-16) — 가계부 파랑 · 메모 보라와 갈리게 청록. 연한 바탕 위 굵은 글씨 대비 4.65 */
+  --ev:#0E7490; --ev-soft:#E0F2F7;
   --warn-bg:#FFF8E7; --warn-txt:#8A6100;
   --nav-h:64px; --safe-b:env(safe-area-inset-bottom,0px);
   --safe-t:env(safe-area-inset-top,0px);   /* 시계·노치가 차지하는 높이 */
@@ -77,6 +79,7 @@
     --p1:#FF6BA8; --p1-soft:#3A1428;
     --p2:#A78BFA; --p2-soft:#211A3A;
     --mm:#B69CFF; --mm-soft:#211A3A;
+    --ev:#5BC6DA; --ev-soft:#0F2A31;
     --warn-bg:#2E260F; --warn-txt:#F2D28A;
   }
 }
@@ -93,6 +96,7 @@
     --p1:#FF6BA8; --p1-soft:#3A1428;
     --p2:#A78BFA; --p2-soft:#211A3A;
     --mm:#B69CFF; --mm-soft:#211A3A;
+    --ev:#5BC6DA; --ev-soft:#0F2A31;
     --warn-bg:#2E260F; --warn-txt:#F2D28A;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -147,6 +151,8 @@ select{appearance:none;-webkit-appearance:none;
 /* 다른 폰에서 바뀐 메모가 있으면 메모 탭에 보라 점 */
 #nav button[data-go="memo"]{position:relative}
 #nav button.mmdot::after{content:'';position:absolute;top:9px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--mm)}
+#nav button[data-go="cal"]{position:relative}
+#nav button.evdot::after{content:'';position:absolute;top:9px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--ev)}
 
 
 /* ── 일정 달력 ────────────────────────────────────────────────
@@ -198,6 +204,10 @@ select{appearance:none;-webkit-appearance:none;
 .cal .bar.s.e{border-radius:3px;left:0;width:100%}                       /* 하루짜리 */
 .ev-row{display:flex;align-items:center;gap:10px;padding:13px 14px;background:var(--card);
   border-radius:var(--r2);border:var(--cardline);margin-bottom:8px;width:100%;text-align:left}
+/* 다른 폰에서 새로 적거나 고친 일정 — 그 날 목록에서 청록으로 강조 · 달력 칸은 날짜에 청록 테 */
+.ev-row.hi{background:var(--ev-soft);box-shadow:inset 3px 0 0 var(--ev)}
+.ev-hitag{flex:none;font-size:11.5px;font-weight:800;color:var(--ev);white-space:nowrap}
+.cal .cd.evnew .dnum{box-shadow:inset 0 0 0 2px var(--ev)}
 .ev-row .dot{width:9px;height:9px;border-radius:50%;flex:none}
 .ev-row .nm{flex:1;font-size:16px;font-weight:700;letter-spacing:-.4px}
 #c-since{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
@@ -249,6 +259,8 @@ select{appearance:none;-webkit-appearance:none;
 .new-alert .grow{flex:1;min-width:0}
 /* 다른 폰에서 바뀐 메모 — 가계부 알림(파랑) 바로 아래, 보라 */
 .new-alert.mm-alert{background:var(--mm-soft);color:var(--mm)}
+/* 다른 폰에서 바뀐 일정 — 메모 줄 아래, 청록(2026-12-16) */
+.new-alert.ev-alert{background:var(--ev-soft);color:var(--ev)}
 .new-alert .sub{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .leg{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 10px;margin-bottom:16px;padding:0 2px}
@@ -756,6 +768,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
     <button class="new-alert" id="h-new-alert" style="display:none"></button>
     <!-- 🆕 2026-12-14 — 다른 폰에서 바뀐 메모(보라). 그 메모를 열어야 줄어든다. -->
     <button class="new-alert mm-alert" id="h-mm-alert" style="display:none"></button>
+    <button class="new-alert ev-alert" id="h-ev-alert" style="display:none"></button>
     <div class="monthbar" id="h-monthbar" style="margin-bottom:12px">
       <button id="h-prev">‹</button>
       <div class="ym num" id="h-ym"></div>
@@ -1667,7 +1680,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-15 15:54';
+var APP_TOUCHED = '12-16 09:12';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -1722,11 +1735,118 @@ var newIds = {};
 function newLoad(){
   newIds = {};
   try{ JSON.parse(localStorage.getItem(NEWKEY) || '[]').forEach(function(id){ newIds[id] = 1; }); }catch(e){}
+  evNewLoad();
 }
 function newSave(){
   try{ localStorage.setItem(NEWKEY, JSON.stringify(Object.keys(newIds))); }catch(e){}
 }
 function newHas(id){ return !!newIds[id]; }
+
+/* ── 다른 폰에서 새로 적거나 고친 일정 (2026-12-16) ─────────────────────
+   사용자: "일정알림도 가계부랑 메모와 같은방식으로넣어줘".
+   가계부(파랑) · 메모(보라)처럼 **홈에 청록 줄 + 일정 탭에 청록 점**.
+   - 세는 것: 상대 폰이 새로 적은 일정(n) · 이름/날짜/기간/누구/메모 등을 고친 일정(e).
+     지운 일정은 세지 않는다. 이 폰의 첫 맞추기 · 살림이 비어 있던 폰은 전부 새로 들어오므로 세지 않는다.
+   - 보는 법: 홈 줄을 누르면 가까운 날의 그 일정으로 달력을 옮긴다. 그 날 목록에 뜨면 「봤다」로 치고
+     지운다(표시는 다른 날을 누르거나 탭을 떠날 때까지 남는다). 아직 안 본 일정이 있는 날은 달력 숫자에 청록 테.
+   🚨 가계부 「새로」(NEWKEY)와 같은 까닭으로 살림(DB)에 넣지 않고 폰마다 따로 둔다
+      — 넣으면 창고로 올라가 상대 폰에도 뜨고 백업 파일에도 섞인다.
+   { 일정id: { k:'n'|'e', t:표시한 시각 } } */
+var EV_NEW_KEY = 'ourledger_ev_new_v1';
+var evNewMap = {}, evHi = {}, evHiDay = '';
+function evNewLoad(){
+  evNewMap = {};
+  try{ var o = JSON.parse(localStorage.getItem(EV_NEW_KEY) || '{}'); if(o && typeof o === 'object' && !Array.isArray(o)) evNewMap = o; }catch(e){}
+}
+function evNewSave(){ try{ localStorage.setItem(EV_NEW_KEY, JSON.stringify(evNewMap)); }catch(e){} }
+/* 일정에서 「고쳤다」로 볼 내용 — 옛 기록은 해마다·D+·끝날 칸이 비어 있을 수 있어 같은 뜻으로 맞춰서 비교한다 */
+function evSig(e){
+  return JSON.stringify([e.title || '', e.who, e.yearly == null ? e.kind === 'anniv' : !!e.yearly,
+    e.dplus == null ? e.kind === 'since' : !!e.dplus, e.date || '', e.md || '', !!e.lunar, e.lmd || '', e.end || '', e.memo || '']);
+}
+/* 맞추기로 들어온 것 표시 — 새로 적은 뒤 또 고쳐도 「새로」로 둔다 */
+function evNewAdd(list){
+  var now = Date.now();
+  list.forEach(function(c){
+    var o = evNewMap[c.id];
+    if(o && o.k === 'n') o.t = now;
+    else evNewMap[c.id] = { k:c.k, t:now };
+  });
+  evNewSave();
+}
+function evById(id){
+  var ev = DB.events || [], i;
+  for(i = 0; i < ev.length; i++) if(ev[i] && ev[i].id === id) return ev[i];
+  return null;
+}
+/* 홈 줄을 눌렀을 때 갈 날 — 오늘 이후 처음 오는 날. 없으면 그 일정의 날짜. 모르면 빈 글자 */
+function evNextDate(e){
+  var t = todayStr(), y = +t.slice(0, 4), all = evDatesIn(e, y).concat(evDatesIn(e, y + 1)), i;
+  for(i = 0; i < all.length; i++) if(all[i] >= t) return all[i];
+  return all[0] || '';
+}
+function evNewList(){
+  var out = [], dirty = false, t = todayStr();
+  Object.keys(evNewMap).forEach(function(id){
+    var e = evById(id);
+    if(!e || e.deleted){ delete evNewMap[id]; dirty = true; return; }     /* 그사이 지워진 것은 치운다 */
+    out.push({ e:e, k:evNewMap[id].k, ds:evNextDate(e) });
+  });
+  if(dirty) evNewSave();
+  /* 앞으로 올 것을 가까운 순으로, 지난 것은 그 뒤, 날짜를 모르는 것은 맨 뒤 */
+  function rank(x){ return !x.ds ? 2 : (x.ds >= t ? 0 : 1); }
+  out.sort(function(a, b){
+    var ra = rank(a), rb = rank(b);
+    if(ra !== rb) return ra - rb;
+    if(ra === 0) return a.ds < b.ds ? -1 : a.ds > b.ds ? 1 : 0;
+    return a.ds > b.ds ? -1 : a.ds < b.ds ? 1 : 0;
+  });
+  return out;
+}
+/* 홈의 청록 줄과 일정 탭의 청록 점 */
+function evNewDraw(){
+  var L = evNewList();
+  var nav = document.querySelector('#nav button[data-go="cal"]');
+  if(nav) nav.classList.toggle('evdot', L.length > 0);
+  var al = $('#h-ev-alert'); if(!al) return;
+  if(!L.length){ al.style.display = 'none'; return; }
+  var allNew = L.every(function(x){ return x.k === 'n'; }), anyNew = L.some(function(x){ return x.k === 'n'; });
+  var what = allNew ? '새로 적은 일정' : anyNew ? '바뀐 일정' : '고친 일정';
+  var names = L.slice(0, 2).map(function(x){
+    return (x.e.title || '(이름 없음)') + (x.ds ? ' (' + Number(x.ds.slice(5, 7)) + '월 ' + Number(x.ds.slice(8, 10)) + '일)' : '');
+  }).join(' · ') + (L.length > 2 ? ' 외 ' + (L.length - 2) + '개' : '');
+  al.innerHTML = '<span>📅</span><span class="grow">다른 폰에서 ' + what + ' ' + L.length + '개'
+               + '<span class="sub">' + mmEsc(names) + '</span></span><span>›</span>';
+  al.style.display = '';
+  /* 가까운 날의 것으로 달력을 옮긴다. 날짜를 모르는 일정(음력 표 밖)은 달력에 안 뜨므로 「봤다」로 치고 일정 탭만 연다 */
+  al.onclick = function(){
+    var x = evNewList()[0]; if(!x) return;
+    if(x.ds){ calYM = ymOf(x.ds); calSel = x.ds; }
+    else{ delete evNewMap[x.e.id]; evNewSave(); }
+    go('cal');
+    evNewDraw();
+  };
+}
+/* 일정 탭에서 그 날 목록에 뜬 것 = 봤다. 표시(evHi)는 다른 날을 고르거나 탭을 떠날 때까지 남긴다 */
+function evSeeDay(ds){
+  if(evHiDay !== ds){ evHi = {}; evHiDay = ds; }
+  if(curPage !== 'cal') return;
+  var used = false;
+  dayEvents(ds).forEach(function(e){
+    var o = evNewMap[e.id];
+    if(o){ evHi[e.id] = o.k; delete evNewMap[e.id]; used = true; }
+  });
+  if(used){ evNewSave(); evNewDraw(); }
+}
+/* 이 달에 아직 안 본 바뀐 일정이 시작하는 날 { 'YYYY-MM-DD':1 } */
+function evNewDays(y){
+  var out = {};
+  Object.keys(evNewMap).forEach(function(id){
+    var e = evById(id);
+    if(e && !e.deleted) evDatesIn(e, y).forEach(function(ds){ out[ds] = 1; });
+  });
+  return out;
+}
 /* 그사이 지워진 것은 세지 않는다 */
 function newLiveIds(){
   return liveTx().filter(function(t){ return newIds[t.id]; }).map(function(t){ return t.id; });
@@ -1881,10 +2001,12 @@ function syncNow(quiet){
     tries++;
     return syncPull().then(function(p){
       if(p.err) return { err:p.err };
-      var rep = { added:0, changed:0, sets:[], newTx:[] };
+      var rep = { added:0, changed:0, sets:[], newTx:[], evChg:[] };
       if(p.data){
-        var hadTx = liveTx().length > 0;
+        var hadTx = liveTx().length > 0, hadAny = hadTx || liveEvents().length > 0;
         rep = mergeInto(DB, p.data);
+        /* 일정도 같은 규칙 — 첫 맞추기 · 살림이 비어 있던 폰은 전부 새로 들어오므로 세지 않는다 */
+        if(rep.evChg.length && syncCfg.last && hadAny) evNewAdd(rep.evChg);
         /* 「새로」 표시 — 이 폰의 **첫 맞추기**나 **거래가 하나도 없던 폰**이면 전부 새로 들어오므로 표시하지 않는다 */
         if(rep.newTx.length && syncCfg.last && hadTx){
           rep.newTx.forEach(function(id){ newIds[id] = 1; });
@@ -1912,6 +2034,7 @@ function syncNow(quiet){
     if(r.err){ syncCfg.err = r.err; syncSaveCfg(); }
     /* 올리기가 실패했어도 받아온 것은 이미 이 폰에 합쳐졌으므로 화면은 새로 그린다 */
     if(syncGotNew){ syncGotNew = false; refreshAfterSync(); }
+    evNewDraw();
     if(typeof drawSyncCard === 'function') drawSyncCard();
     if(syncAgain){ syncAgain = false; syncSchedule(400); }
     else if(!quiet){
@@ -1980,7 +2103,7 @@ function syncOnSave(){
 /* 남의 살림(theirs)을 내 살림(mine)에 합친다. mine 이 그 자리에서 고쳐진다.
    돌려주는 것: 새로 들어온 건수 · 고쳐진 건수 · 바뀐 설정 묶음 이름. */
 function mergeInto(mine, theirs){
-  var report = { added:0, changed:0, sets:[], newTx:[] };
+  var report = { added:0, changed:0, sets:[], newTx:[], evChg:[] };
   if(!theirs || typeof theirs !== 'object') return report;
 
   SYNC_LISTS.forEach(function(key){
@@ -1995,10 +2118,19 @@ function mergeInto(mine, theirs){
         /* 「새로」 표시 후보 — 반복이 저절로 만든 기록은 두 폰이 똑같이 만들므로 상대가 적은 게 아니다 */
         if(key === 'tx' && !tr.deleted && !(tr.ruleId && tr.id === ruleTxId(tr.ruleId, ymOf(tr.date))))
           report.newTx.push(tr.id);
+        if(key === 'events' && !tr.deleted) report.evChg.push({ id:tr.id, k:'n' });
         return;
       }
       /* 최신이 이긴다. 「지웠다」도 하나의 고침이라 같은 규칙을 그대로 따른다. */
-      if((+tr.updated||0) > (+list[at].updated||0)){ list[at] = tr; report.changed++; }
+      if((+tr.updated||0) > (+list[at].updated||0)){
+        var old = list[at];
+        list[at] = tr; report.changed++;
+        /* 일정 — 지운 것은 세지 않는다. 지웠다 되살린 것은 새로, 내용이 바뀐 것만 고침(시각만 바뀐 것은 안 셈) */
+        if(key === 'events' && !tr.deleted){
+          if(old.deleted) report.evChg.push({ id:tr.id, k:'n' });
+          else if(evSig(old) !== evSig(tr)) report.evChg.push({ id:tr.id, k:'e' });
+        }
+      }
     });
   });
 
@@ -2855,6 +2987,7 @@ function go(p){
         **탭 전환인 여기에만** 둔다. */
   if(p==='home'){ homeYM=ymOf(todayStr()); renderHome(); }
   if(p==='list') renderList();
+  if(p!=='cal') evHi = {};
   if(p==='cal')  renderCal();
   if(p==='asset') renderAsset();
   if(p==='set') renderSet();
@@ -2977,6 +3110,7 @@ function renderHome(){
 
   drawNewAlert();
   mmNewDraw();
+  evNewDraw();
 
   /* 「어디에 많이 썼나」는 2026-09-01 에 📊 통계 화면으로 옮겼다 — renderBars() 는
      이제 drawStat() 에서만 부른다. */
@@ -7705,7 +7839,9 @@ var calSel = todayStr();
 
 function renderCal(){
   renderSince();
+  evSeeDay(calSel);
   var y = +calYM.slice(0,4), mo = +calYM.slice(5,7);
+  var evNew = evNewDays(y);
   $('#c-label').textContent = ymLabel(calYM);
 
   /* 범례 — 사람 이름을 설정에서 바꿀 수 있으므로 여기서 채운다 */
@@ -7745,6 +7881,7 @@ function renderCal(){
     if(hol) cls += ' hol';
     if(ds === today)  cls += ' today';
     if(ds === calSel) cls += ' sel';
+    if(evNew[ds]) cls += ' evnew';
     var cell = el('button', cls);
     cell.appendChild(el('div', 'dnum', String(i)));
     cell.appendChild(el('div', 'hnm', hol ? holidayShort(hol) : ''));
@@ -7853,6 +7990,7 @@ function drawCalDay(){
     if(e.memo) sub.push(e.memo);
     box.appendChild(el('div', 'tiny muted', sub.join(' · ')));
     row.appendChild(box);
+    if(evHi[e.id]){ row.classList.add('hi'); row.appendChild(el('span', 'ev-hitag', evHi[e.id] === 'n' ? '새로' : '고침')); }
     (function(ev){ row.onclick = function(){ openEvent(ev); }; })(e);
     b.appendChild(row);
   });
