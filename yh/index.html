@@ -111,6 +111,20 @@ details summary{cursor:pointer;font-weight:600}
 table.plan{margin-top:12px;font-size:13px}
 table.plan td,table.plan th{white-space:normal;vertical-align:top}
 table.plan td:nth-child(-n+2),table.plan th:nth-child(-n+2){width:30%;min-width:96px}
+
+/* 폰: 달별 표를 옆으로 밀지 않고 한눈에 */
+.mo{display:none}
+@media (max-width:640px){
+  .viz-root{padding:12px 8px 32px}
+  .card{padding:14px 12px}
+  #tbl{font-size:13px}
+  #tbl th,#tbl td{padding:6px 3px;white-space:normal;vertical-align:top}
+  #tbl td:first-child{white-space:nowrap}
+  #tbl th:nth-child(2),#tbl td:nth-child(2){display:none} /* 아기 칸은 달 아래에 작게 */
+  #tbl td small{display:block;margin-left:0}
+  #tbl .tag66{margin-left:0}
+  #tbl .pc{display:none}
+}
 </style>
 </head>
 <body>
@@ -565,11 +579,11 @@ function showTip(ev, d) {
 
 /* ===== 표 ===== */
 function drawTable(r) {
-  const cell = (v, i, sp, def) => v > 0 ? `${fmtMan(v)}<small>${i}개월째</small>${sp ? '<span class="tag66">6+6</span>' : def ? '<span class="tag66 later">차액 나중에</span>' : ""}` : "";
-  let h = `<tr><th class="l">달</th><th class="l">아기</th><th>엄마</th><th>아빠</th><th>나중에 받는 차액</th><th>합계</th></tr>`;
+  const cell = (v, i, sp, def) => v > 0 ? `${fmtMan(v)}<small>${i}개월째</small>${sp ? '<span class="tag66">6+6</span>' : def ? '<span class="tag66 later"><span class="pc">차액 </span>나중에</span>' : ""}` : "";
+  let h = `<tr><th class="l">달</th><th class="l">아기</th><th>엄마</th><th>아빠</th><th><span class="pc">나중에 받는 </span>차액</th><th>합계</th></tr>`;
   for (const d of r.list) {
     const s = d.mom + d.dad + d.diff;
-    h += `<tr><td class="l">${ym(d.o)}</td><td class="l">${babyAge(d.o)}</td><td>${cell(d.mom, d.momI, d.mom66, d.momDef)}</td><td>${cell(d.dad, d.dadI, d.dad66, d.dadDef)}</td><td>${d.diff ? fmtMan(d.diff) + `<small>${d.diffWho === "mom" ? "엄마" : "아빠"} 몫</small>` : ""}</td><td>${s ? fmtMan(s) : "-"}</td></tr>`;
+    h += `<tr><td class="l">${ym(d.o)}<small class="mo">${d.o === 0 ? "태어난 달" : `아기 ${d.o}개월`}</small></td><td class="l">${babyAge(d.o)}</td><td>${cell(d.mom, d.momI, d.mom66, d.momDef)}</td><td>${cell(d.dad, d.dadI, d.dad66, d.dadDef)}</td><td>${d.diff ? fmtMan(d.diff) + `<small>${d.diffWho === "mom" ? "엄마" : "아빠"} 몫</small>` : ""}</td><td>${s ? fmtMan(s) : "-"}</td></tr>`;
   }
   const mSum = r.list.reduce((a, b) => a + b.mom, 0), dSum = r.list.reduce((a, b) => a + b.dad, 0);
   h += `<tr class="sum"><td class="l">합계</td><td></td><td>${fmtMan(mSum)}</td><td>${fmtMan(dSum)}</td><td>${r.diffSum ? fmtMan(r.diffSum) : ""}</td><td>${fmtMan(r.total)}</td></tr>`;
