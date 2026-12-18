@@ -219,6 +219,7 @@ table.plan td:nth-child(-n+2),table.plan th:nth-child(-n+2){width:30%;min-width:
     <button data-p="c">엄마 1년 6개월 + 아빠 3개월 같이</button>
     <button data-p="d">아빠가 늦게(아기 20개월) 시작</button>
   </div>
+  <div class="hint" id="saveNote" style="margin-top:10px"></div>
 </div>
 
 <!-- 그래프 -->
@@ -434,7 +435,7 @@ function readInputs() {
 function update() {
   const inp = readInputs();
   const r = compute(inp);
-  try { localStorage.setItem("yh_calc_v1", JSON.stringify({ birth: $("birth").value, mWage: $("mWage").value, dWage: $("dWage").value, mStart: $("mStart").value, mLen: $("mLen").value, dStart: $("dStart").value, dLen: $("dLen").value })); } catch (e) {}
+  saveState();
 
   // 먼저 알아 둘 것 (출산 달·통상임금에 맞춰 바뀜)
   $("kDead").textContent = `아기 17개월(${ym(17)})`;
@@ -591,18 +592,86 @@ function drawTable(r) {
   $("tbl").innerHTML = h;
 }
 
+/* ===== 저장 =====
+   어디서나: 이 기기 localStorage("yh_calc_v1").
+   클로드 아티팩트에서: 계정 저장(db 문서 state/main = {v, at, s})도 함께 → 같은 계정으로 연 다른 폰과 같은 값. */
+const KEY = "yh_calc_v1";
+const FIELDS = ["birth", "mWage", "dWage", "mStart", "mLen", "dStart", "dLen"];
+const NOTE_LOCAL = "입력한 값은 이 기기(브라우저)에 저장됩니다.";
+const NOTE_SAVED = "계정에 저장됨 · 같은 계정으로 연 다른 폰에도 같은 값이 보입니다.";
+const note = t => { $("saveNote").textContent = t; };
+const readState = () => Object.fromEntries(FIELDS.map(k => [k, $(k).value]));
+function applyState(s) {
+  if (!s || typeof s !== "object") return;
+  const busy = document.activeElement, str = v => String(v);
+  if (s.birth && /^\d{4}-\d{2}$/.test(str(s.birth)) && $("birth") !== busy && str(s.birth) !== $("birth").value) { $("birth").value = str(s.birth); fillSelects(); }
+  for (const k of ["mWage", "dWage"]) if (s[k] && $(k) !== busy) $(k).value = str(s[k]);
+  for (const k of ["mStart", "mLen", "dStart", "dLen"]) if (s[k] !== undefined && s[k] !== null && s[k] !== "" && $(k) !== busy) $(k).value = str(s[k]);
+}
+const cloud = { ref: null, ready: false, last: "", at: 0, busy: false, timer: 0, retried: false };
+function saveState() {
+  const j = JSON.stringify(readState());
+  try { localStorage.setItem(KEY, j); } catch (e) {}
+  if (!cloud.ready || j === cloud.last) return;   // 계정 저장은 처음 읽기가 끝난 뒤, 바뀐 것만
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(pushCloud, 800);
+  note("저장 중…");
+}
+async function pushCloud() {
+  if (cloud.busy) { cloud.timer = setTimeout(pushCloud, 800); return; }   // 한 번에 한 번만 쓰기
+  const s = readState(), j = JSON.stringify(s);
+  if (j === cloud.last) { note(NOTE_SAVED); return; }
+  cloud.busy = true;
+  const at = Math.max(Date.now(), cloud.at + 1);
+  try {
+    await cloud.ref.set({ v: 1, at, s });
+    cloud.last = j; cloud.at = at; cloud.retried = false; note(NOTE_SAVED);
+  } catch (e) {
+    if (e && e.code === "unavailable" && !cloud.retried) { cloud.retried = true; cloud.timer = setTimeout(pushCloud, 1500 + Math.random() * 1500); }
+    else note("계정에 저장하지 못했습니다. 이 기기에는 저장됩니다.");
+  }
+  cloud.busy = false;
+}
+function startCloud() {
+  if (!window.claude || typeof window.claude.use !== "function") { note(NOTE_LOCAL); return; }   // 깃허브 등
+  note("계정 저장 연결 중…");
+  window.claude.use("db").then(db => {
+    if (!db) { note(NOTE_LOCAL); return; }
+    cloud.ref = db.doc("state/main");
+    const wait = setTimeout(() => { if (!cloud.ready) note("계정 저장을 아직 불러오지 못했습니다. 이 기기에는 저장됩니다."); }, 10000);
+    cloud.ref.onSnapshot(snap => {
+      const d = snap.exists ? snap.data() : null;
+      const ok = d && d.s && typeof d.at === "number";
+      if (snap.metadata.fromCache) {               // 확인 전 복사본: 보여 주기만, 저장은 안 함
+        if (!cloud.ready && ok) { applyState(d.s); update(); }
+        return;
+      }
+      if (snap.metadata.hasPendingWrites) return;  // 방금 내가 쓴 것
+      if (ok && d.at > cloud.at) {                 // 처음 읽기, 또는 다른 폰에서 바꾼 값
+        cloud.at = d.at;
+        applyState(d.s);                           // 지금 입력 중인 칸은 그대로 둠
+        cloud.last = JSON.stringify(Object.fromEntries(FIELDS.map(k => [k, d.s[k] == null ? "" : String(d.s[k])])));
+        update();                                  // 입력 중인 칸 때문에 다르면 그 값으로 다시 저장
+      }
+      if (!cloud.ready) {
+        cloud.ready = true; clearTimeout(wait);
+        if (!ok) cloud.last = JSON.stringify(readState());   // 처음엔 아무것도 쓰지 않음: 값을 바꾸면 저장
+        note(ok ? NOTE_SAVED : "계정 저장 켜짐 · 값을 바꾸면 저장됩니다.");
+      }
+    }, () => { clearTimeout(wait); cloud.ready = false; note("계정 저장이 끊겼습니다. 이 기기에는 저장됩니다."); });
+  }, () => note(NOTE_LOCAL));
+}
+
 /* ===== 시작 ===== */
 fillSelects();
 $("mStart").value = 3; $("mLen").value = 12; $("dStart").value = 15; $("dLen").value = 6;
-try {
-  const s = JSON.parse(localStorage.getItem("yh_calc_v1") || "null");
-  if (s) { for (const k of ["birth", "mWage", "dWage"]) if (s[k]) $(k).value = s[k]; fillSelects(); for (const k of ["mStart", "mLen", "dStart", "dLen"]) if (s[k] !== undefined) $(k).value = s[k]; }
-} catch (e) {}
+try { applyState(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
 $("birth").addEventListener("change", () => { fillSelects(); update(); });
 for (const id of ["mWage", "dWage", "mStart", "mLen", "dStart", "dLen"]) { $(id).addEventListener("input", update); $(id).addEventListener("change", update); }
 document.querySelectorAll(".presets button").forEach(b => b.addEventListener("click", () => applyPreset(PRESETS[b.dataset.p])));
 window.addEventListener("resize", () => update());
 update();
+startCloud();
 window.__compute = compute; // 검산용
 </script>
 </body>
