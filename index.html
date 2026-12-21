@@ -589,7 +589,7 @@ input.mm-title:focus{outline:none}
 input.mm-title::placeholder{color:var(--dim)}
 .mm-blk{display:flex;align-items:flex-start;margin:0 0 4px -6px;border-radius:10px;background:var(--card)}
 .mm-blk.drag{position:relative;z-index:5;box-shadow:0 10px 28px rgba(0,0,0,.22)}
-.mm-handle{flex:none;width:28px;min-height:42px;color:var(--dim);font-size:15px;line-height:42px;
+.mm-handle{flex:none;width:28px;min-height:42px;color:var(--sub);font-size:15px;line-height:42px;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .mm-bbody{flex:1;min-width:0}
 /* 메모 안 — 다른 폰에서 새로 들어온·고친 블록과 줄. 메모를 닫으면 사라진다 */
@@ -598,6 +598,12 @@ input.mm-title::placeholder{color:var(--dim)}
 .mm-hitag{flex:none;margin-top:10px;font-size:11.5px;font-weight:800;color:var(--mm);white-space:nowrap}
 body.mm-nosel{user-select:none;-webkit-user-select:none}
 .mm-unknown{font-size:14px;color:var(--dim);padding:11px 0}
+/* 지우기·옮기기 안내(2026-12-21) — 폰마다 한 번. 「알겠어요」나 ⠿ 를 한 번 누르면 다시 안 뜬다 */
+.mm-tip{display:flex;align-items:center;gap:8px;margin:2px 0 10px;padding:10px 10px 10px 12px;border-radius:12px;
+  background:var(--line2);font-size:13.5px;line-height:1.5;color:var(--sub);font-weight:600;word-break:keep-all}
+.mm-tip .t{flex:1;min-width:0}
+.mm-tip b{color:var(--txt);font-weight:800}
+.mm-tip button{flex:none;font-size:13.5px;font-weight:800;color:var(--accent);padding:6px 4px}
 /* 날짜 묶음(2026-12-21) — 두 날 이상 적은 메모만. 접으면 날짜·개수·제목(없으면 첫 줄 흐리게) */
 .mm-day{border-top:1px solid var(--line2);margin-top:4px}
 .mm-day:first-child{border-top:none;margin-top:0}
@@ -664,8 +670,8 @@ input.mm-inote:focus{outline:none}
 .mm-who.chk{color:#fff;background:var(--sub);border-color:var(--sub)}
 .mm-who.chk.w0{background:var(--p0);border-color:var(--p0)}
 .mm-who.chk.w1{background:var(--p1);border-color:var(--p1)}
-.mm-idel{display:none;flex:none;width:30px;height:38px;color:var(--dim);font-size:15px}
-.mm-item.focus .mm-idel{display:block}
+.mm-idel{display:block;flex:none;width:30px;height:38px;color:var(--dim);font-size:14px;opacity:.6}
+.mm-item.focus .mm-idel{opacity:1;font-size:15px}
 .mm-additem{display:block;font-size:14.5px;font-weight:700;color:var(--accent);padding:8px 0 8px 30px}
 .mm-donehd{display:block;font-size:14px;font-weight:700;color:var(--sub);padding:6px 0 6px 30px}
 /* 표 — 칸마다 글 칸(textarea). 열은 같은 너비, 많으면 표만 옆으로 밀어 본다. */
@@ -764,6 +770,11 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
 .mm-au .msg{font-size:13px;color:var(--dim);margin-top:4px;line-height:1.5}
 .mm-au.wait audio{display:none}
 .mm-au:not(.wait) .msg{display:none}
+/* 사진·손그림·녹음 바로 지우기(2026-12-21) — 사진은 오른쪽 위 둥근 ✕, 녹음은 줄 오른쪽 ✕. 지우면 「되돌리기」가 뜬다 */
+.mm-ph .mm-bx{position:absolute;top:8px;right:8px;z-index:2;width:34px;height:34px;border-radius:50%;
+  background:rgba(0,0,0,.52);color:#fff;font-size:15px;font-weight:700;line-height:34px;text-align:center}
+.mm-ph .mm-bx:active{background:rgba(0,0,0,.75)}
+.mm-au .mm-bx{flex:none;width:32px;height:32px;margin:-4px -6px 0 0;color:var(--dim);font-size:15px}
 #mm-snack{position:fixed;left:50%;transform:translateX(-50%);z-index:86;display:none;align-items:center;gap:14px;
   background:#191F28;color:#fff;border-radius:14px;padding:10px 10px 10px 18px;font-size:15px;font-weight:700;
   white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.25)}
@@ -1486,6 +1497,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
   </div>
   <div id="mm-body">
     <input class="mm-title" id="mm-title" placeholder="제목" autocomplete="off" maxlength="80">
+    <div id="mm-tip" class="mm-tip" style="display:none"></div>
     <div id="mm-blocks"></div>
     <button class="mm-addblk" id="mm-addblk">＋ 추가하기</button>
   </div>
@@ -1703,7 +1715,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-21 09:58';
+var APP_TOUCHED = '12-21 13:37';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -9248,7 +9260,30 @@ function mmDrawEditor(){
   if(gs.length < 2) mmBlocksOf(n.id).forEach(function(b){ host.appendChild(mmBlockEl(b)); });
   else gs.forEach(function(g, k){ host.appendChild(mmDayEl(n, g, k === gs.length - 1)); });
   mmGrowAll(host);
+  mmTipDraw(n);
   mmRedrawLater = false;
+}
+/* ── 지우기·옮기기 안내 (2026-12-21) ───────────────────────────────
+   사용자: "메모안에서 항목을 지우는방법이 지금 구현되어잇지않아?" → 있는데 숨어 있어 못 찾음 → "보이게 고치기".
+   - 체크 줄의 ✕ 는 늘 흐리게 보인다(전에는 그 줄을 누르고 있을 때만).
+   - 사진 · 손그림은 오른쪽 위, 녹음은 줄 오른쪽에 ✕ (사용자: "사진도,음성녹음도 마찬가지로 지우기 쉽게해줘").
+   - 블록(글·체크 목록·표·사진·손그림·녹음)은 왼쪽 ⠿ 를 눌러 지운다 — 처음 한 번 메모 위에 안내를 띄운다.
+     「알겠어요」를 누르거나 ⠿ 를 한 번 눌러 보면 이 폰에서는 다시 안 뜬다(창고에 안 올림). */
+var MM_TIP_KEY = 'ourledger_memo_tip_v1';
+function mmTipSeen(){ try{ return localStorage.getItem(MM_TIP_KEY) === '1'; }catch(e){ return true; } }
+function mmTipDone(){
+  try{ localStorage.setItem(MM_TIP_KEY, '1'); }catch(e){}
+  var t = $('#mm-tip'); if(t) t.style.display = 'none';
+}
+function mmTipDraw(n){
+  var t = $('#mm-tip'); if(!t) return;
+  if(mmTipSeen() || !mmBlocksOf(n.id).length){ t.style.display = 'none'; return; }
+  if(!t.firstChild){
+    t.appendChild(el('span', 't', '왼쪽 <b>⠿</b> 를 누르면 <b>지우기 · 옮기기</b><br>체크 줄 · 사진 · 녹음은 <b>✕</b> 로 바로 지웁니다'));
+    var ok = el('button', null, '알겠어요'); ok.onclick = mmTipDone;
+    t.appendChild(ok);
+  }
+  t.style.display = '';
 }
 
 /* ── 날짜 묶음 (2026-12-21) ──────────────────────────────────────────
@@ -9428,6 +9463,7 @@ function mmRedrawBlock(blockId){
   return nb;
 }
 function mmBlockMenu(b){
+  if(!mmTipSeen()) mmTipDone();                /* ⠿ 를 눌러 봤으면 안내는 그만 */
   var bl = mmSiblings(b), i = bl.indexOf(b), opts = [];
   if(i > 0) opts.push({ e:'▲', t:'위로 옮기기', fn:function(){ mmMoveBlock(b, i - 1); } });
   if(i < bl.length - 1) opts.push({ e:'▼', t:'아래로 옮기기', fn:function(){ mmMoveBlock(b, i + 1); } });
@@ -10244,6 +10280,13 @@ function mmCapEl(b){
   });
   return c;
 }
+/* 사진·손그림·녹음 블록의 ✕ — 누르면 ⠿ 판의 「지우기」와 같다(되돌리기 가능, 파일은 남김) */
+function mmBlockX(b, what){
+  var x = el('button', 'mm-bx', '✕'); x.setAttribute('aria-label', what + ' 지우기');
+  x.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  x.onclick = function(e){ e.stopPropagation(); if(!mmTipSeen()) mmTipDone(); mmDelBlock(b); };
+  return x;
+}
 function mmPhotoBlock(b, body){
   var d = b.data || {}, W = +d.w || 4, H = +d.h || 3;
   var fr = el('div', 'mm-ph wait'); fr.dataset.id = b.id;
@@ -10253,6 +10296,7 @@ function mmPhotoBlock(b, body){
   mmMarksDraw(svg, d.marks, W, H);
   fr.appendChild(sp); fr.appendChild(img); fr.appendChild(svg);
   fr.appendChild(el('div', 'mm-phmsg', '사진을 불러오는 중…'));
+  fr.appendChild(mmBlockX(b, '사진'));
   /* 아직 못 받은 사진을 누르면 다시 받아 본다 */
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
@@ -10426,6 +10470,7 @@ function mmAudioBlock(b, body){
   inn.appendChild(au);
   inn.appendChild(el('div', 'msg', d.file ? '녹음을 불러오는 중…' : '녹음 파일 정보가 없습니다.'));
   fr.appendChild(inn);
+  fr.appendChild(mmBlockX(b, '녹음'));
   /* 아직 못 받은 녹음을 누르면 다시 받아 본다 */
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmAudioLoad(b, fr); };
   body.appendChild(fr);
@@ -10505,6 +10550,7 @@ function mmDrawBlock(b, body){
   fr.appendChild(sp); fr.appendChild(img);
   fr.appendChild(el('div', 'mm-phmsg', d.file ? '그림을 불러오는 중…' : '눌러서 그리기'));
   if(!d.file) fr.classList.add('blank');
+  fr.appendChild(mmBlockX(b, '손그림'));
   fr.onclick = function(){ if(fr.classList.contains('wait')) mmPhotoLoad(b, fr); else mmDrawOpen(b); };
   body.appendChild(fr);
   body.appendChild(mmCapEl(b));
