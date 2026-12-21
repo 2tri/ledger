@@ -598,6 +598,29 @@ input.mm-title::placeholder{color:var(--dim)}
 .mm-hitag{flex:none;margin-top:10px;font-size:11.5px;font-weight:800;color:var(--mm);white-space:nowrap}
 body.mm-nosel{user-select:none;-webkit-user-select:none}
 .mm-unknown{font-size:14px;color:var(--dim);padding:11px 0}
+/* 날짜 묶음(2026-12-21) — 두 날 이상 적은 메모만. 접으면 날짜·개수·제목(없으면 첫 줄 흐리게) */
+.mm-day{border-top:1px solid var(--line2);margin-top:4px}
+.mm-day:first-child{border-top:none;margin-top:0}
+.mm-daytg{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;width:100%;text-align:left;padding:11px 0 3px;color:var(--txt)}
+.mm-daytg:active{opacity:.6}
+.mm-daytg .ar{flex:none;align-self:center;width:14px;text-align:center;font-size:23px;font-weight:600;line-height:18px;
+  color:var(--sub);transform:rotate(90deg);transition:transform .15s}
+.mm-day.shut .mm-daytg .ar{transform:none}
+.mm-daytg .d{font-size:14.5px;font-weight:800;letter-spacing:-.3px;color:var(--sub)}
+.mm-daytg.today .d{color:var(--accent)}
+.mm-daytg .cnt{margin-left:auto;font-size:12px;font-weight:700;color:var(--dim);white-space:nowrap}
+.mm-daytg .sub{display:none;flex:0 0 100%;min-width:0;padding:4px 0 0 22px;font-size:15.5px;font-weight:700;color:var(--txt);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-daytg .sub.pv{font-size:14px;font-weight:500;color:var(--dim)}
+.mm-day.shut .mm-daytg{padding-bottom:11px}
+.mm-day.shut .mm-daytg .sub{display:block}
+.mm-day.shut .mm-dayti,.mm-day.shut .mm-daybody{display:none}
+input.mm-dayti{border:none;background:transparent;border-radius:0;font-size:16.5px;font-weight:800;letter-spacing:-.4px;
+  padding:3px 0 8px 22px;color:var(--txt)}
+input.mm-dayti:focus{outline:none}
+input.mm-dayti::placeholder{color:var(--dim);font-weight:600}
+.mm-day.hi input.mm-dayti,.mm-day.hi.shut .mm-daytg .sub{background:var(--mm-soft);box-shadow:inset 3px 0 0 var(--mm);border-radius:8px}
+.mm-fhit .dt{flex:none;font-size:11.5px;font-weight:700;color:var(--dim)}
 
 .mm-text{min-height:42px;padding:9px 2px;font-size:16.5px;line-height:1.6;outline:none;
   word-break:break-word;overflow-wrap:anywhere;color:var(--txt)}
@@ -1464,7 +1487,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
   <div id="mm-body">
     <input class="mm-title" id="mm-title" placeholder="제목" autocomplete="off" maxlength="80">
     <div id="mm-blocks"></div>
-    <button class="mm-addblk" id="mm-addblk">＋ 블록 넣기</button>
+    <button class="mm-addblk" id="mm-addblk">＋ 추가하기</button>
   </div>
 </div>
 <!-- 메모의 고르기 판(블록 종류 · 블록 옮기기/지우기 · 이 폰 주인) -->
@@ -1680,7 +1703,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-16 09:12';
+var APP_TOUCHED = '12-21 09:58';
 
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
@@ -8814,8 +8837,9 @@ function mmNoteEmpty(n){
     return false;
   });
 }
-function mmPreview(n){
-  var out = [], bl = mmBlocksOf(n.id), i;
+function mmPreview(n){ return mmPreviewOf(mmBlocksOf(n.id)); }
+function mmPreviewOf(bl){
+  var out = [], i;
   for(i = 0; i < bl.length && out.length < 2; i++){
     var b = bl[i];
     if(b.type === 'text') mmPlain(b.data && b.data.html).split('\n').forEach(function(l){ if(l.trim() && out.length < 2) out.push(l.trim()); });
@@ -9030,6 +9054,8 @@ function mmHits(n, q){
     });
   }
   scan(n.title || '', { k:'title' });
+  var grouped = mmGrouped(n.id), firstAt = hits.length;
+  if(grouped) mmDayGroups(n.id).forEach(function(g){ scan(mmDayTitle(n.id, g.day), { k:'day', day:g.day }); });
   mmBlocksOf(n.id).forEach(function(b){
     if(b.type === 'text') scan(mmTextRaw(b), { k:'text', b:b.id });
     else if(b.type === 'check'){
@@ -9044,6 +9070,8 @@ function mmHits(n, q){
     });
     else if(b.type === 'photo' || b.type === 'draw' || b.type === 'audio') scan((b.data && b.data.cap) || '', { k:'cap', b:b.id, t:b.type });
   });
+  /* 묶인 메모는 찾은 줄마다 그 날짜를 붙인다 */
+  if(grouped) hits.slice(firstAt).forEach(function(h){ if(!h.day && h.b){ var bb = mmGet('blocks', h.b); if(bb) h.day = mmBlockDay(bb); } });
   return hits;
 }
 /* 찾은 줄 — 찾은 글자 앞은 조금만 남기고, 찾은 글자는 노랗게 */
@@ -9071,6 +9099,8 @@ function mmDrawFound(host, notes, raw){
       var r = el('button', 'mm-fhit');
       if(h.k === 'cap') r.appendChild(el('span', 'k', MM_KIND[h.t]));
       if(h.k === 'inote') r.appendChild(el('span', 'k', '덧글'));
+      if(h.k === 'day') r.appendChild(el('span', 'k', '날짜 제목'));
+      if(h.day) r.appendChild(el('span', 'dt', Number(h.day.slice(5, 7)) + '/' + Number(h.day.slice(8, 10))));
       var pre = h.k === 'item' ? (h.done ? '✓ ' : '☐ ') : h.k === 'cell' ? '▦ ' : '';
       r.appendChild(el('span', 's', mmEsc(pre) + mmSnip(h)));
       r.onclick = function(){ mmGoto(n.id, h); };
@@ -9090,6 +9120,7 @@ function mmGoto(id, h){
   var a = document.activeElement;
   if(a && a.blur && a !== document.body) a.blur();        /* 찾기 칸의 자판을 내린다 */
   if(h && h.done) mmDoneOpen[h.b] = true;                 /* 완료한 줄이면 「완료 n개」를 펼쳐 둔다 */
+  if(h && (h.b || h.k === 'day')) mmDayOpenFor(id, h.b, h.k === 'day' ? h.day : '');   /* 접힌 날짜 묶음이면 펼쳐 둔다 */
   mmOpenNote(id);
   if(mmOpen !== id || !h) return;
   setTimeout(function(){ if(mmOpen === id) mmShowHit(h); }, 30);
@@ -9097,6 +9128,7 @@ function mmGoto(id, h){
 function mmShowHit(h){
   var body = $('#mm-body'), be = null, tgt = null, rg = null, see = null;
   if(h.k === 'title') tgt = $('#mm-title');
+  else if(h.k === 'day'){ tgt = $('#mm-blocks .mm-day[data-day="' + h.day + '"] .mm-dayti'); if(!tgt) return; }
   else{
     be = $('#mm-blocks .mm-blk[data-id="' + h.b + '"]');
     if(!be) return;
@@ -9212,10 +9244,156 @@ function mmDrawEditor(){
   pb.classList.toggle('on', !!n.pin);
   var host = $('#mm-blocks');
   host.innerHTML = '';
-  mmBlocksOf(n.id).forEach(function(b){ host.appendChild(mmBlockEl(b)); });
+  var gs = mmDayGroups(n.id);
+  if(gs.length < 2) mmBlocksOf(n.id).forEach(function(b){ host.appendChild(mmBlockEl(b)); });
+  else gs.forEach(function(g, k){ host.appendChild(mmDayEl(n, g, k === gs.length - 1)); });
   mmGrowAll(host);
   mmRedrawLater = false;
 }
+
+/* ── 날짜 묶음 (2026-12-21) ──────────────────────────────────────────
+   사용자: 한 주제(예: 자동차) 메모에 계속 쌓아 가는데 구분이 없다 →
+   "날짜는 자동으로묶는게 맞고 … 소분류의 제목도 필요할거같은데 그냥 날짜로만 구분하면 또 눌러봐야알잖아".
+   - 메모 안의 내용을 **처음 적은 날짜**로 저절로 묶는다. 블록 이름(uid) 앞부분이 만든 시각이라
+     옛 메모도 바로 나뉜다. 나중에 고쳐도 처음 적은 날에 남는다.
+   - **두 날 이상**에 걸친 메모만 묶는다 — 하루에 다 적은 메모는 지금과 똑같이 보인다.
+   - 날짜마다 한 줄 제목(소분류) — 접어 둬도 무엇인지 보이게. 비워 두면 첫 줄을 흐리게 보여 준다.
+     제목은 MM.days 에 { id:'<메모id>@<날짜>', noteId, day, title, by, updated, deleted } 로 두고 두 폰이 맞춘다.
+     id 가 날짜로 정해져 있어 두 폰이 같은 날짜에 제목을 달아도 한 줄로 합쳐진다(나중 것이 이김).
+     옛 판 폰은 이 칸을 모르지만 합치기가 배열을 이름 없이 다 합치므로 지우지 않고 그대로 넘긴다.
+   - 가장 최근 묶음(과 오늘)은 펼치고 지난 것은 접어 둔다. 접고 편 것은 폰마다 기억한다(창고에 안 올림).
+     다른 폰에서 바뀐 것(보라)이나 찾은 곳이 있는 묶음은 저절로 펼친다.
+   - 끌어서 옮기기 · 위/아래로 옮기기는 같은 날짜 안에서만(날짜는 적은 날로 정해져 있으므로). */
+var MM_FOLD_KEY = 'ourledger_memo_fold_v1';
+var mmFoldMap = null;                        /* { '<메모id>@<날짜>': 1 펼침 | 0 접음 } — 손으로 바꾼 것만 */
+function mmFoldGet(){
+  if(!mmFoldMap){ try{ var o = JSON.parse(localStorage.getItem(MM_FOLD_KEY) || '{}'); mmFoldMap = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; }catch(e){ mmFoldMap = {}; } }
+  return mmFoldMap;
+}
+function mmFoldSet(k, open){ mmFoldGet()[k] = open ? 1 : 0; try{ localStorage.setItem(MM_FOLD_KEY, JSON.stringify(mmFoldMap)); }catch(e){} }
+function mmDayOf(ts){ var d = new Date(ts); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+/* 그 블록을 처음 적은 날 — 블록 이름(uid) 앞 8글자가 만든 시각(36진수).
+   메모 탭은 2026-12 에 생겼으므로 그 전 시각으로 읽히거나 모양이 다르면 자리 잡은 시각(posAt)으로 */
+var MM_DAY_FLOOR = 1796083200000;            /* 2026-12-01 00:00 (UTC) */
+function mmBlockDay(b){
+  var s = String(b.id || ''), ts = /^[0-9a-z]{9,14}$/.test(s) ? parseInt(s.slice(0, 8), 36) : 0;
+  if(!(ts > MM_DAY_FLOOR && ts < Date.now() + 2 * 864e5)) ts = +b.posAt || +b.updated || 0;
+  return ts ? mmDayOf(ts) : '';
+}
+/* [{ day, blocks }] — 날짜 순, 날짜 안에서는 지금 순서대로 */
+function mmDayGroups(noteId){
+  var by = {}, days = [];
+  mmBlocksOf(noteId).forEach(function(b){
+    var d = mmBlockDay(b);
+    if(!by[d]){ by[d] = []; days.push(d); }
+    by[d].push(b);
+  });
+  days.sort();
+  return days.map(function(d){ return { day:d, blocks:by[d] }; });
+}
+function mmGrouped(noteId){ return !!noteId && mmDayGroups(noteId).length > 1; }
+/* 위/아래로 옮길 때 같이 줄 서는 것들 — 묶여 있으면 같은 날짜 것만 */
+function mmSiblings(b){
+  var all = mmBlocksOf(b.noteId);
+  if(!mmGrouped(b.noteId)) return all;
+  var d = mmBlockDay(b);
+  return all.filter(function(x){ return mmBlockDay(x) === d; });
+}
+function mmDayRec(noteId, day){ return mmGet('days', noteId + '@' + day); }
+function mmDayTitle(noteId, day){ var r = mmDayRec(noteId, day); return (r && !r.deleted && r.title) || ''; }
+function mmDayLabel(day){
+  if(!/^\d{4}-\d\d-\d\d$/.test(day)) return '날짜 모름';
+  var p = day.split('-'), t = todayStr();
+  var w = ['일','월','화','수','목','금','토'][new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
+  var s = (p[0] !== t.slice(0, 4) ? p[0] + '년 ' : '') + Number(p[1]) + '월 ' + Number(p[2]) + '일 (' + w + ')';
+  return day === t ? '오늘 · ' + s : s;
+}
+/* 접었을 때 보여 줄 개수 — 「글 1 · 체크 2 · 사진 1」 */
+function mmDayCount(bl){
+  var c = { text:0, check:0, table:0, photo:0, draw:0, audio:0 };
+  bl.forEach(function(b){
+    if(b.type === 'check') c.check += mmItemsOf(b.id).filter(function(i){ return (i.text || '').trim(); }).length;
+    else if(b.type in c) c[b.type]++;
+  });
+  var nm = { text:'글', check:'체크', table:'표', photo:'사진', draw:'손그림', audio:'녹음' }, out = [];
+  Object.keys(nm).forEach(function(k){ if(c[k]) out.push(nm[k] + ' ' + c[k]); });
+  return out.join(' · ');
+}
+/* 이 묶음 안에 다른 폰에서 바뀐 것(보라)이 있나 */
+function mmDayHi(n, g){
+  if(mmHi[n.id + '@' + g.day]) return true;
+  return g.blocks.some(function(b){
+    if(mmHi[b.id]) return true;
+    return b.type === 'check' && mmItemsOf(b.id).some(function(i){ return mmHi[i.id]; });
+  });
+}
+function mmDayEl(n, g, last){
+  var k = n.id + '@' + g.day, fm = mmFoldGet(), hi = mmDayHi(n, g);
+  var open = hi || ((k in fm) ? !!fm[k] : (last || g.day === todayStr()));
+  var box = el('div', 'mm-day' + (open ? '' : ' shut') + (mmHi[k] ? ' hi' : '')); box.dataset.day = g.day;
+  var tg = el('button', 'mm-daytg' + (g.day === todayStr() ? ' today' : ''));
+  tg.appendChild(el('span', 'ar', '›'));
+  tg.appendChild(el('span', 'd', mmEsc(mmDayLabel(g.day))));
+  tg.appendChild(el('span', 'cnt', mmEsc(mmDayCount(g.blocks))));
+  /* 접었을 때 둘째 줄 — 제목, 없으면 첫 줄을 흐리게 */
+  var sub = el('span', 'sub');
+  function drawSub(){
+    var t = mmDayTitle(n.id, g.day);
+    sub.className = 'sub' + (t ? '' : ' pv');
+    sub.textContent = t || mmPreviewOf(g.blocks) || '제목 없음';
+  }
+  drawSub();
+  tg.appendChild(sub);
+  var ti = el('input', 'mm-dayti'); ti.type = 'text'; ti.maxLength = 40;
+  ti.value = mmDayTitle(n.id, g.day);
+  ti.placeholder = '이 날 제목 (예: 엔진오일 교체)';
+  ti.setAttribute('enterkeyhint', 'done');
+  ti.addEventListener('input', function(){
+    var r = mmDayRec(n.id, g.day);
+    if(!r){
+      if(!MM.days) MM.days = [];
+      r = { id:k, noteId:n.id, day:g.day, title:'', by:mmMe(), updated:0, deleted:false };
+      MM.days.push(r);
+    }
+    r.title = ti.value; r.deleted = false; mmTouch(r); mmSaveSoon();
+  });
+  ti.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); ti.blur(); } });
+  ti.addEventListener('blur', function(){
+    var r = mmDayRec(n.id, g.day);
+    if(r && r.title && !r.title.trim()){ ti.value = ''; r.title = ''; mmTouch(r); mmSaveSoon(); }
+    drawSub();
+    setTimeout(mmLaterRedraw, 150);
+  });
+  var body = el('div', 'mm-daybody');
+  g.blocks.forEach(function(b){ body.appendChild(mmBlockEl(b)); });
+  tg.onclick = function(){
+    var a = document.activeElement;
+    if(a && a.blur && box.contains(a)) a.blur();
+    var now = box.classList.toggle('shut');
+    mmFoldSet(k, !now);
+    if(!now) mmGrowAll(body);                /* 접혀 있던 칸은 높이를 못 쟀으므로 펼칠 때 잰다 */
+  };
+  box.appendChild(tg); box.appendChild(ti); box.appendChild(body);
+  return box;
+}
+/* 새로 넣은 블록을 화면에 — 묶여 있으면(이번에 처음 묶이는 것 포함) 다시 그려서 오늘 묶음에 넣는다 */
+function mmPutBlock(b){
+  if(mmGrouped(b.noteId)){
+    mmFoldSet(b.noteId + '@' + mmBlockDay(b), true);
+    mmDrawEditor();
+    return $('#mm-blocks .mm-blk[data-id="' + b.id + '"]');
+  }
+  var e = mmBlockEl(b);
+  $('#mm-blocks').appendChild(e);
+  return e;
+}
+/* 찾은 곳이 접힌 묶음 안이면 펼쳐 둔다 */
+function mmDayOpenFor(noteId, blockId, day){
+  if(!mmGrouped(noteId)) return;
+  if(!day){ var b = blockId && mmGet('blocks', blockId); if(!b) return; day = mmBlockDay(b); }
+  mmFoldSet(noteId + '@' + day, true);
+}
+
 /* 지금 무엇을 적고 있나 — 적는 중에는 상대 폰 것으로 화면을 다시 그리지 않는다(글자가 날아간다) */
 function mmEditing(){
   var a = document.activeElement;
@@ -9237,7 +9415,7 @@ function mmBlockEl(b){
   else if(b.type === 'photo') mmPhotoBlock(b, body);
   else if(b.type === 'draw') mmDrawBlock(b, body);
   else if(b.type === 'audio') mmAudioBlock(b, body);
-  else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 블록입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
+  else body.appendChild(el('div', 'mm-unknown', '이 판에서는 열 수 없는 내용입니다.<br>앱을 껐다 켜면 새 판으로 보입니다.'));
   box.appendChild(hd); box.appendChild(body);
   return box;
 }
@@ -9250,16 +9428,17 @@ function mmRedrawBlock(blockId){
   return nb;
 }
 function mmBlockMenu(b){
-  var bl = mmBlocksOf(b.noteId), i = bl.indexOf(b), opts = [];
+  var bl = mmSiblings(b), i = bl.indexOf(b), opts = [];
   if(i > 0) opts.push({ e:'▲', t:'위로 옮기기', fn:function(){ mmMoveBlock(b, i - 1); } });
   if(i < bl.length - 1) opts.push({ e:'▼', t:'아래로 옮기기', fn:function(){ mmMoveBlock(b, i + 1); } });
-  opts.push({ e:'🗑', t:'이 블록 지우기', dan:true, fn:function(){ mmDelBlock(b); } });
+  opts.push({ e:'🗑', t:'지우기', dan:true, fn:function(){ mmDelBlock(b); } });
   if(b.type === 'photo') opts.unshift({ e:'✏️', t:'사진에 표시하기', fn:function(){ mmDrawOpen(b); } });
   if(b.type === 'draw') opts.unshift({ e:'✏️', t:'그림 고치기', fn:function(){ mmDrawOpen(b); } });
-  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진', draw:'손그림', audio:'녹음' }[b.type] || '블록', opts, '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
+  mmMenu({ check:'체크 목록', text:'글', table:'표', photo:'사진', draw:'손그림', audio:'녹음' }[b.type] || '내용', opts,
+         mmGrouped(b.noteId) ? '⠿ 를 누른 채 끌면 같은 날짜 안에서 옮겨집니다.' : '⠿ 를 누른 채 위아래로 끌어도 옮겨집니다.');
 }
 function mmMoveBlock(b, to){
-  var bl = mmBlocksOf(b.noteId).filter(function(x){ return x !== b; });
+  var bl = mmSiblings(b).filter(function(x){ return x !== b; });
   b.pos = mmPosBetween(to > 0 ? bl[to-1].pos : null, to < bl.length ? bl[to].pos : null);
   b.posAt = Date.now();
   mmRenum(mmBlocksOf(b.noteId));
@@ -9269,25 +9448,25 @@ function mmMoveBlock(b, to){
 function mmDelBlock(b){
   b.deleted = true; mmTouch(b); mmSave();
   var e = $('#mm-blocks .mm-blk[data-id="' + b.id + '"]');
-  if(e) e.remove();
-  mmSnack('블록을 지웠습니다', function(){ b.deleted = false; mmTouch(b); mmSave(); if(mmOpen === b.noteId) mmDrawEditor(); });
+  if(e && e.closest('.mm-day')) mmDrawEditor();
+  else if(e) e.remove();
+  mmSnack('지웠습니다', function(){ b.deleted = false; mmTouch(b); mmSave(); if(mmOpen === b.noteId) mmDrawEditor(); });
 }
 function mmAddBlockMenu(){
-  mmMenu('블록 넣기', [
+  mmMenu('무엇을 추가할까요?', [
     { e:'📝', t:'글', fn:function(){ mmAddBlock('text'); } },
     { e:'☑️', t:'체크 목록', fn:function(){ mmAddBlock('check'); } },
     { e:'▦', t:'표', fn:function(){ mmAddBlock('table'); } },
     { e:'📷', t:'사진', fn:mmPickPhoto },
     { e:'✍️', t:'손그림', fn:mmAddDraw },
     { e:'🎙', t:'녹음', fn:mmAddAudio }
-  ],'메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
+  ], mmGrouped(mmOpen) ? '오늘 날짜 묶음 맨 아래에 들어갑니다.' : '메모 맨 아래에 들어갑니다. ⠿ 로 끌어서 옮길 수 있습니다.');
 }
 function mmAddBlock(type){
   var b = mmNewBlock(mmOpen, type), it = null;
   if(type === 'check') it = mmMakeItem(b.id, 1, '');
   mmSave();
-  var e = mmBlockEl(b);
-  $('#mm-blocks').appendChild(e);
+  var e = mmPutBlock(b);
   mmGrowAll(e);
   /* 고른 버튼을 누른 그 순간에 바로 커서를 넣어야 폰 자판이 올라온다 */
   if(type === 'text'){ var ed = e.querySelector('.mm-text'); mmTextEdit(b, ed, null, null); }
@@ -10016,7 +10195,7 @@ function mmShrink(file){
 }
 
 /* ── 사진 블록 ─────────────────────────────────────────────────────
-   「＋ 블록 넣기 → 사진」 → 폰이 카메라 · 사진첩을 고르게 해 준다(여러 장 고르면 장마다 블록).
+   「＋ 추가하기 → 사진」 → 폰이 카메라 · 사진첩을 고르게 해 준다(여러 장 고르면 장마다 블록).
    사진을 누르면 화면 가득 열리고 손가락으로 동그라미 · 화살표 · 펜으로 표시한다.
    표시는 사진 파일을 고치지 않고 블록에 선으로 적어 둔다(data.marks) — 작고, 지우거나 고치기 쉽다. */
 function mmPickPhoto(){
@@ -10039,8 +10218,7 @@ function mmPhotoPicked(files){
         mmSave();
         made.push(b);
         if(mmOpen === noteId){
-          var e = mmBlockEl(b);
-          $('#mm-blocks').appendChild(e);
+          var e = mmPutBlock(b);
           setTimeout(function(){ e.scrollIntoView({ block:'nearest' }); }, 60);
         }
       });
@@ -10101,7 +10279,7 @@ function mmPhotoLoad(b, fr){
 }
 
 /* ── 녹음 블록 (2026-12-13) ──────────────────────────────────────
-   「＋ 블록 넣기 → 녹음」 → 아래에서 녹음 판이 올라온다. 누르면 녹음, 다시 누르면 멈춤 →
+   「＋ 추가하기 → 녹음」 → 아래에서 녹음 판이 올라온다. 누르면 녹음, 다시 누르면 멈춤 →
    들어 보고 「메모에 넣기」. 파일은 사진과 같은 길로 다룬다(폰 IndexedDB + 창고 memo-files/<이름>).
    두 폰 다 아이폰이라(사용자) MP4(AAC, .m4a)로 녹음한다 — 아이폰 Safari 가 쓰는 형식이고 서로 재생된다.
    MP4 를 못 쓰는 브라우저(시험용 크롬 등)는 WebM 으로 녹음한다.
@@ -10228,8 +10406,7 @@ function mmRecSave(){
       mmSave();
       mmRecClose();
       if(mmOpen === noteId){
-        var e = mmBlockEl(b);
-        $('#mm-blocks').appendChild(e);
+        var e = mmPutBlock(b);
         setTimeout(function(){ e.scrollIntoView({ block:'nearest' }); }, 60);
       }
       toast('녹음을 넣었습니다');
@@ -10317,8 +10494,7 @@ function mmAddDraw(){
   var b = mmNewBlock(mmOpen, 'draw');
   b.data = { w:MM_DSIZE, h:MM_DSIZE };
   mmSave();
-  var e = mmBlockEl(b);
-  $('#mm-blocks').appendChild(e);
+  var e = mmPutBlock(b);
   mmDrawOpen(b);
 }
 function mmDrawBlock(b, body){
@@ -10589,6 +10765,7 @@ function mmPurgeBlock(b){
 }
 function mmPurgeNote(n){
   (MM.blocks || []).forEach(function(b){ if(b && !b.purged && b.noteId === n.id) mmPurgeBlock(b); });
+  (MM.days || []).forEach(function(d){ if(d && !d.purged && d.noteId === n.id) mmStub(d); });
   mmStub(n);
 }
 /* 지운 지 오래된 것을 비운다. 비운 것의 수를 돌려준다. */
@@ -10699,6 +10876,9 @@ function mmNewCollect(chg){
       if(fresh) mark(b.noteId, b.id, 'n');
       else if(JSON.stringify(a.data || null) !== JSON.stringify(b.data || null)) mark(b.noteId, b.id, 'e');
     }
+    else if(c.k === 'days'){                             /* 날짜 제목 — 적거나 고친 것만 */
+      if((fresh ? '' : (a.title || '')).trim() !== (b.title || '').trim() && (b.title || '').trim()) mark(b.noteId, b.id, 'e');
+    }
     else if(c.k === 'items'){
       var bl = blk[b.blockId], nid = bl && bl.noteId;
       if(fresh) mark(nid, b.id, 'n');
@@ -10729,6 +10909,8 @@ function mmNewInfo(noteId){
       else c.ed++;
       return;
     }
+    var dr = mmGet('days', id);
+    if(dr){ if(!dr.deleted && !dr.purged && dr.noteId === noteId && (dr.title || '').trim()) c.ed++; return; }
     b = mmGet('blocks', id);
     if(!b || b.deleted || b.purged || b.noteId !== noteId) return;
     if(k === 'n' && b.type === 'photo') c.ph++;
