@@ -1632,7 +1632,7 @@ function normalize(){
 /* 옛 방식(결제수단이 글자, 통장이 매달 자동으로 늘던 것)을 새 방식으로 옮긴다.
    한 번만 돌고, 옮긴 뒤에는 ver=2 가 되어 다시 돌지 않는다. */
 function migrate(){
-  if(DB.ver===2) return;
+  if(+DB.ver >= 2) return;   // 더 높은 판의 데이터를 옛 방식으로 옮기지 않는다
   var i, a;
   for(i=0;i<DB.assets.length;i++){
     a=DB.assets[i];
@@ -1715,8 +1715,11 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-21 13:37';
+var APP_TOUCHED = '12-30 08:41';
 
+// 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
+var DATA_VER = 2;
+var OLD_APP_MSG = '이 폰의 앱이 옛 판입니다.\n앱을 완전히 닫았다 다시 열어 주세요.';
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
 
@@ -2036,6 +2039,7 @@ function syncNow(quiet){
     tries++;
     return syncPull().then(function(p){
       if(p.err) return { err:p.err };
+      if(p.data && (+p.data.ver || 0) > DATA_VER) return { err: OLD_APP_MSG };
       var rep = { added:0, changed:0, sets:[], newTx:[], evChg:[] };
       if(p.data){
         var hadTx = liveTx().length > 0, hadAny = hadTx || liveEvents().length > 0;
@@ -2123,7 +2127,7 @@ function syncOverwrite(){
 function syncSchedule(ms){
   if(!syncReady()) return;
   clearTimeout(syncT);
-  syncT = setTimeout(function(){ syncNow(true); }, ms || 2500);
+  syncT = setTimeout(function(){ syncT = null; syncNow(true); }, ms || 2500);
 }
 /* 저장할 때마다 「올릴 내용이 정말 바뀌었나」만 보고, 바뀌었을 때만 예약한다.
    밝기만 바꿨을 때는 창고에 올리지 않는다. */
@@ -2157,7 +2161,10 @@ function mergeInto(mine, theirs){
         return;
       }
       /* 최신이 이긴다. 「지웠다」도 하나의 고침이라 같은 규칙을 그대로 따른다. */
-      if((+tr.updated||0) > (+list[at].updated||0)){
+      // 나중에 고친 쪽이 이긴다. 시각이 같으면 내 것을 둔다.
+      // 단, 둘 다 저절로 만든 줄(시각이 같음)이면 더 새 반복으로 만든 쪽(rv)을 따른다.
+      var tu = +tr.updated || 0, mu = +list[at].updated || 0;
+      if(tu > mu || (tu === mu && (+tr.rv || 0) > (+list[at].rv || 0))){
         var old = list[at];
         list[at] = tr; report.changed++;
         /* 일정 — 지운 것은 세지 않는다. 지웠다 되살린 것은 새로, 내용이 바뀐 것만 고침(시각만 바뀐 것은 안 셈) */
@@ -2177,12 +2184,33 @@ function mergeInto(mine, theirs){
       if(theirs.budget)    mine.budget    = theirs.budget;
       if(theirs.catBudget) mine.catBudget = theirs.catBudget;
     }else if(theirs[k] != null){
+      var lost = (k === 'cats' || k === 'targets') ? usedNamesLost(mine, k, theirs[k]) : [];
       mine[k] = theirs[k];
+      if(lost.length){
+        // 상대 목록에 없지만 살아 있는 내역이 쓰는 이름은 끝에 다시 붙이고,
+        // 상대 폰도 받도록 이 묶음의 시각을 올린다.
+        mine[k] = mine[k].concat(lost);
+        mine.meta[k] = Math.max(Date.now(), (+tmeta[k] || 0) + 1);
+        report.sets.push(k);
+        return;
+      }
     }
     mine.meta[k] = +tmeta[k];
     report.sets.push(k);
   });
   return report;
+}
+// 내 목록에만 있고(상대 목록에는 없고), 살아 있는 내역이 쓰고 있는 분류·대상
+function usedNamesLost(mine, k, theirList){
+  var has = {}, used = {}, out = [];
+  (theirList || []).forEach(function(c){ if(c && c.n) has[c.n] = 1; });
+  (mine.tx || []).forEach(function(t){
+    if(!t || t.deleted) return;
+    if(k === 'cats'){ if(t.type === 'expense' && t.cat) used[t.cat] = 1; }
+    else used[t.target || DEF_TARGET] = 1;
+  });
+  (mine[k] || []).forEach(function(c){ if(c && c.n && !has[c.n] && used[c.n]) out.push(c); });
+  return out;
 }
 
 /* 그 폰이 지금 어두운 색을 쓰고 있는지 본다. 못 물어보면 밝게로 친다. */
@@ -2753,11 +2781,9 @@ function netWorth(){
    4. 반복 규칙 — 매달 저절로 생기는 거래
       앱을 열 때 "빠진 달"을 찾아 거래를 만든다. 만든 거래에는 규칙 표시가 붙는다.
    ============================================================================ */
-/* rebuildId 를 주면 그 규칙만 처음부터 다시 만든다.
-   🚨 평소에는 「지운 기록」도 중복으로 본다 — 일부러 지운 달이 매번 되살아나면
-      끝없이 지워야 하기 때문. 그런데 그러면 규칙을 고친 뒤 옛 기록을 지웠을 때
-      다시 만들 길이 없어져 막다른 길이 된다(2026-08-24 실사용에서 걸림).
-      그래서 「다시 만들기」를 골랐을 때만 지운 것을 무시한다. */
+/* 🚨 「지운 기록」도 「이미 있음」으로 본다 — 일부러 지운 달이 매번 되살아나면
+      끝없이 지워야 하기 때문. 「다시 만들기」도 사람이 지운 것은 되살리지 않고,
+      다시 만들기가 스스로 지운 줄(autoDel)만 되살린다. */
 /* 반복이 만드는 기록의 「이름표」(고유번호)를 정해진 값으로 만든다.
    왜 이렇게 하나 — 반복 기록은 폰이 스스로 만든다. 이름표를 그때그때 아무 값으로
    붙이면, 남편 폰과 아내 폰이 각각 만든 「8월 청약」이 서로 다른 기록으로 보여서
@@ -2809,7 +2835,7 @@ function makeInstallment(d){
           since:ym, until:ymShift(ym,n-1), active:true, auto:true, varAmt:false,
           inst:{ n:n, total:total }, updated:Date.now(), deleted:false };
   DB.rules.push(r);
-  runRules(r.id);   /* 오늘까지 온 회차(첫 회 등)는 지금 바로 적는다 */
+  runRules(r.id, { now:true });   /* 오늘까지 온 회차(첫 회 등)는 지금 바로 적는다 */
   return { n:n, total:total, base:Math.floor(total/n), first:instAmount(r, ym), dates:instDates(d, n) };
 }
 
@@ -2918,47 +2944,80 @@ function guessRule(d){
   });
   return (fit.length === 1) ? fit[0] : null;   /* 둘 이상이면 못 가르므로 안 붙인다 */
 }
-function runRules(rebuildId){
-  var made=0, today=todayStr(), nowYM=ymOf(today);
+// 저절로 만든 줄의 정렬용 시각. 두 폰이 같은 값을 내도록 날짜와 반복 번호로만 정한다.
+function autoTs(date, ruleId){
+  var h=0, i, id=String(ruleId||'');
+  for(i=0;i<id.length;i++) h=(h*31+id.charCodeAt(i))%1000;
+  return Date.UTC(+date.slice(0,4), +date.slice(5,7)-1, +date.slice(8,10)) + h;
+}
+// 반복 r 이 ym 달에 만드는 내역 한 줄.
+//  updated: 날짜가 되어 저절로 만든 줄은 1(사람이 고치거나 지운 쪽이 언제나 이긴다),
+//           사용자가 「다시 만들기」를 고른 줄은 지금 시각.
+//  rv: 어느 판의 반복으로 만들었는지. 두 폰이 서로 다른 내용으로 만들었을 때 새 쪽을 따른다.
+function autoTxOf(r, ym, date, stamp){
+  return { id:ruleTxId(r.id, ym), ts:autoTs(date, r.id), date:date, type:r.kind,
+    amount:instAmount(r, ym), cat:r.cat||(r.kind==='income'?'급여':'기타'),
+    payId:(r.kind==='expense'? r.fromId : ''),
+    fromId:(r.kind==='transfer'? r.fromId : ''),
+    toId:((r.kind==='transfer'||r.kind==='income')? r.toId : ''),
+    memo:(r.title||'') + (r.inst ? (' (할부 '+instNo(r,ym)+'/'+r.inst.n+')') : ''),
+    who:(r.who===1?1:0), ruleId:r.id,
+    target:(r.target||DEF_TARGET),
+    rv:(+r.updated||0), updated:(stamp||1), deleted:false };
+}
+function txSet(t, src){
+  Object.keys(t).forEach(function(k){ delete t[k]; });
+  Object.keys(src).forEach(function(k){ t[k]=src[k]; });
+}
+// 반복 r 이 오늘까지 만들어야 하는 달 → 날짜
+function ruleDueMonths(r){
+  var out={}, today=todayStr(), nowYM=ymOf(today);
+  /* 금액이 매달 다른 것은 기록을 만들지 않는다 — 얼마인지 모르는데 지어내면 안 된다.
+     대신 홈의 「이번 달 챙길 것」에 뜬다. */
+  /* 금액을 모르면 못 만든다. **수동이면 만들면 안 된다** —
+     실제로 옮기지 않았는데 옮긴 것으로 쳐서 잔액이 틀어지기 때문. */
+  if(!r || r.deleted || r.active===false || !ruleMakesTx(r) || !r.amount || !r.since) return out;
+  /* 「언제까지」가 있으면 거기서 멈춘다. 비어 있으면 이번 달까지.
+     할부금처럼 끝나는 것을 등록해도 2년치가 쌓이지 않게 하려는 것. */
+  var last = (r.until && r.until<nowYM) ? r.until : nowYM;
+  var ym=r.since, guard=0;
+  while(ym<=last && guard++<400){
+    var date=ym+'-'+pad2(Math.min(+r.day||1, daysInMonth(ym)));
+    if(date<=today) out[ym]=date;
+    ym=ymShift(ym,1);
+  }
+  return out;
+}
+// 이 반복의 줄 찾기: byId = 고유번호로(지움 표시 포함), hand = 손으로 적어 연결한 줄이 있는 달
+function ruleTxIndex(){
+  var byId={}, hand={};
+  DB.tx.forEach(function(t){
+    if(!t || !t.id) return;
+    if(!byId[t.id] || byId[t.id].deleted) byId[t.id]=t;
+    if(t.ruleId && String(t.id).indexOf('R'+t.ruleId+'_')!==0) hand[t.ruleId+'|'+ymOf(t.date)]=1;
+  });
+  return { byId:byId, hand:hand };
+}
+// opt.now    : 만든 줄에 지금 시각을 찍는다(사용자가 고른 「다시 만들기」)
+// opt.revive : 「다시 만들기」가 지웠던 줄(autoDel)을 되살린다
+function runRules(onlyId, opt){
+  opt = opt || {};
+  var made=0, stamp = opt.now ? Date.now() : 1, ix=ruleTxIndex();
   liveRules().forEach(function(r){
-    if(rebuildId && r.id!==rebuildId) return;
-    if(r.active===false) return;
-    /* 금액이 매달 다른 것은 기록을 만들지 않는다 — 얼마인지 모르는데 지어내면 안 된다.
-       대신 홈의 「이번 달 챙길 것」에 뜬다. */
-    /* 금액을 모르면 못 만든다. **수동이면 만들면 안 된다** —
-       실제로 옮기지 않았는데 옮긴 것으로 쳐서 잔액이 틀어지기 때문. */
-    if(!ruleMakesTx(r)) return;
-    if(!r.amount || !r.since) return;
-    /* 「언제까지」가 있으면 거기서 멈춘다. 비어 있으면 이번 달까지.
-       할부금처럼 끝나는 것을 등록해도 2년치가 쌓이지 않게 하려는 것. */
-    var last = (r.until && r.until<nowYM) ? r.until : nowYM;
-    var ym=r.since, guard=0;
-    while(ym<=last && guard++<400){
-      var d=Math.min(+r.day||1, daysInMonth(ym));
-      var date=ym+'-'+pad2(d);
-      if(date<=today){
-        var dup=false, i;
-        for(i=0;i<DB.tx.length;i++){
-          if(DB.tx[i].ruleId!==r.id) continue;
-          if(ymOf(DB.tx[i].date)!==ym) continue;
-          if(rebuildId && DB.tx[i].deleted) continue;   /* 다시 만들 때는 지운 것을 없는 셈 */
-          dup=true; break;
-        }
-        if(!dup){
-          DB.tx.push({ id:ruleTxId(r.id, ym), ts:Date.now()+made, date:date, type:r.kind,
-            amount:instAmount(r, ym), cat:r.cat||(r.kind==='income'?'급여':'기타'),
-            payId:(r.kind==='expense'? r.fromId : ''),
-            fromId:(r.kind==='transfer'? r.fromId : ''),
-            toId:((r.kind==='transfer'||r.kind==='income')? r.toId : ''),
-            memo:(r.title||'') + (r.inst ? (' (할부 '+instNo(r,ym)+'/'+r.inst.n+')') : ''),
-            who:(r.who===1?1:0), ruleId:r.id,
-            target:(r.target||DEF_TARGET),
-            updated:Date.now(), deleted:false });
-          made++;
-        }
+    if(onlyId && r.id!==onlyId) return;
+    var due=ruleDueMonths(r);
+    Object.keys(due).forEach(function(ym){
+      var cur=ix.byId[ruleTxId(r.id, ym)];
+      if(cur){
+        // 이 달 몫의 줄이 이미 있다. 날짜를 다른 달로 옮겼든 지웠든 다시 만들지 않는다.
+        if(opt.revive && cur.deleted && cur.autoDel){ txSet(cur, autoTxOf(r, ym, due[ym], stamp)); made++; }
+        return;
       }
-      ym=ymShift(ym,1);
-    }
+      if(ix.hand[r.id+'|'+ym]) return;   // 손으로 적어 연결한 줄이 이 달에 있다
+      var t=autoTxOf(r, ym, due[ym], stamp);
+      DB.tx.push(t); ix.byId[t.id]=t;
+      made++;
+    });
   });
   if(made){ save(); }
   return made;
@@ -2970,25 +3029,51 @@ function ruleMadeCount(ruleId){
   DB.tx.forEach(function(t){ if(t.ruleId===ruleId && !t.deleted) n++; });
   return n;
 }
-/* 이 반복으로 만든 기록을 전부 지우고 처음부터 다시 만든다 */
+// 저절로 만든 줄(고유번호가 ruleTxId 꼴)만 센다
+function ruleAutoCount(ruleId){
+  var n=0, pre='R'+ruleId+'_';
+  DB.tx.forEach(function(t){ if(t.ruleId===ruleId && !t.deleted && String(t.id).indexOf(pre)===0) n++; });
+  return n;
+}
+// 다시 만들기: 저절로 만든 줄만 대상. 목록에서 빼지 않는다.
+//  - 새 조건에서도 있어야 하는 달: 그 줄을 제자리에서 새 내용으로 고친다(지금 시각)
+//  - 새 조건에서는 없는 달: 지움 표시(지금 시각, autoDel)
+//  - 손으로 적어 연결한 줄, 사용자가 전에 지운 줄은 건드리지 않는다
 function rebuildRule(ruleId){
-  var wiped=0, keep=[];
-  DB.tx.forEach(function(t){
-    if(t.ruleId===ruleId && !t.deleted){
-      wiped++;
-      /* 정해진 이름표를 가진 것은 곧바로 「같은 이름표」로 다시 만들어진다.
-         그래서 지움표시로 남겨두면 같은 이름표가 두 개가 되어 버린다.
-         → 그런 것은 아예 빼고 새로 만든다(맞출 때 「고침」으로 보인다).
-         옛 방식(아무 값) 이름표는 다른 폰에도 있으므로 지움표시로 남겨 알린다. */
-      if(t.id === ruleTxId(ruleId, ymOf(t.date))) return;
-      t.deleted=true; t.updated=Date.now();
-    }
-    keep.push(t);
+  var r=ruleById(ruleId), pre='R'+ruleId+'_', now=Date.now();
+  var want=ruleDueMonths(r), wiped=0, redone=0, seen={};
+  DB.tx = DB.tx.filter(function(t){
+    if(!t || t.ruleId!==ruleId || t.deleted) return true;
+    if(String(t.id).indexOf(pre)!==0) return true;
+    // 예전 판이 같은 고유번호로 한 줄 더 만들어 둔 것이 있으면 하나만 남긴다
+    if(seen[t.id]) return false;
+    seen[t.id]=1;
+    var ym=String(t.id).slice(pre.length);
+    if(want[ym]){ txSet(t, autoTxOf(r, ym, want[ym], now)); redone++; }
+    else { t.deleted=true; t.autoDel=true; t.updated=now; wiped++; }
+    return true;
   });
-  DB.tx = keep;
   save();
-  var made=runRules(ruleId);
-  return { wiped:wiped, made:made };
+  var made=runRules(ruleId, { now:true, revive:true });
+  return { wiped:wiped, made:made+redone };
+}
+// 멈췄다 다시 켤 때: 줄이 하나도 없는 지난 달들
+function ruleGapMonths(r){
+  var due=ruleDueMonths(r), ix=ruleTxIndex(), nowYM=ymOf(todayStr());
+  return Object.keys(due).filter(function(ym){
+    return ym<nowYM && !ix.byId[ruleTxId(r.id, ym)] && !ix.hand[r.id+'|'+ym];
+  }).sort();
+}
+// 「이번 달부터만」: 건너뛸 달에 지움 표시된 줄을 미리 만들어 둔다(그러면 다시 안 생긴다)
+function ruleSkipMonths(r, months){
+  var due=ruleDueMonths(r), now=Date.now();
+  months.forEach(function(ym){
+    if(!due[ym]) return;
+    var t=autoTxOf(r, ym, due[ym], now);
+    t.deleted=true;
+    DB.tx.push(t);
+  });
+  if(months.length) save();
 }
 
 /* ============================================================================
@@ -6502,14 +6587,28 @@ $('#es-save').onclick=function(){
   /* 고치는 경우, 이미 만들어 둔 기록은 옛 내용 그대로 남는다.
      그걸 새 내용으로 맞추고 싶은지 물어야 한다 — 안 물으면 손으로 지우게 되고,
      손으로 지우면 다시 만들 길이 없어 막다른 길이 된다. */
-  var rebuild=false, had=0;
-  if(rEditId){
-    had = ruleMadeCount(rEditId);
-    if(had>0){
-      rebuild = confirm('이 반복으로 이미 만들어 둔 기록이 '+had+'건 있습니다.\n\n'
-        + '그 기록들은 고치기 전 내용 그대로입니다.\n\n'
-        + '[확인] 옛 기록을 지우고 새 내용으로 다시 만듭니다\n'
-        + '[취소] 옛 기록은 그대로 두고, 앞으로 생길 것만 새 내용으로 만듭니다');
+  var old = rEditId ? ruleById(rEditId) : null;
+  var rebuild=false, had=0, gap=[], fill=true;
+  // 기록을 저절로 만드는 반복이 돌아가는 중일 때만 묻는다.
+  // 「금액이 매달 다름」「내가 직접 옮긴다」「멈춤」은 옛 기록을 건드리지 않는다.
+  if(old && ruleMakesTx(d) && d.active!==false){
+    d.id=rEditId;
+    if(old.active===false){
+      gap = ruleGapMonths(d);
+      if(gap.length){
+        fill = confirm('멈춰 둔 동안 빠진 달이 '+gap.length+'달 있습니다.\n('
+          + gap[0] + (gap.length>1 ? (' ~ '+gap[gap.length-1]) : '') + ')\n\n'
+          + '[확인] 빠진 달의 기록도 만듭니다\n'
+          + '[취소] 이번 달부터만 만듭니다');
+      }
+    }
+    had = ruleAutoCount(rEditId);
+    if(had>0 && ruleShape(old)!==ruleShape(d)){
+      rebuild = confirm('이 반복이 저절로 만든 기록이 '+had+'건 있습니다.\n\n'
+        + '[확인] 그 기록을 새 내용으로 다시 만듭니다\n'
+        + '  · 손으로 고친 금액·날짜도 새 내용으로 바뀝니다\n'
+        + '  · 새 기간에 들지 않는 달은 지워집니다\n\n'
+        + '[취소] 옛 기록은 그대로 두고,\n앞으로 생길 것만 새 내용으로 만듭니다');
     }
   }
   if(rEditId){
@@ -6517,11 +6616,12 @@ $('#es-save').onclick=function(){
     for(i=0;i<DB.rules.length;i++) if(DB.rules[i].id===rEditId){ d.id=rEditId; d.deleted=false; DB.rules[i]=d; }
   }else{ d.id=uid(); d.deleted=false; DB.rules.push(d); }
   save();
+  if(!fill) ruleSkipMonths(d, gap);
   var made=0, wiped=0;
   if(rebuild){ var rr=rebuildRule(rEditId); wiped=rr.wiped; made=rr.made; }
   else made=runRules();
   $('#esheet').style.display='none';
-  toast(rebuild ? ('옛 기록 '+wiped+'건을 지우고 '+made+'건 다시 만들었습니다')
+  toast(rebuild ? ('기록 '+made+'건을 새 내용으로 다시 만들었습니다' + (wiped ? (' · '+wiped+'건 지움') : ''))
                 : (made?('저장하고 '+made+'건 기록했습니다'):'저장했습니다'));
   drawRules(); renderAsset();
 };
@@ -6538,6 +6638,12 @@ $('#es-del').onclick=function(){
         미리 찍어두지 않는다. 무엇을 어떤 순서로 등록하는지만 알려주고,
         각 단계에서 그 자리에서 바로 등록하게 한다.
    ============================================================================ */
+// 반복이 만드는 기록의 내용·기간을 정하는 칸만 모은 글자열(바뀌었는지 비교용)
+function ruleShape(r){
+  return JSON.stringify([r.kind, r.title||'', +r.day||1, +r.amount||0, r.fromId||'', r.toId||'',
+    r.cat||'', r.who===1?1:0, r.target||DEF_TARGET, r.since||'', r.until||'',
+    r.inst ? [r.inst.n, r.inst.total] : 0, ruleMakesTx(r)]);
+}
 function guideOpen(){ return $('#gsheet').style.display==='flex'; }
 function guideNeeded(){
   return !DB.guideDone && !liveAssets().some(function(a){ return KIND_PAY[a.kind]; });
@@ -6582,6 +6688,19 @@ function gBtn(label, fn, pri){
 }
 function drawGuide(){
   var b=$('#gs-body'); b.innerHTML='';
+  if(!syncReady()){
+    // 이미 쓰던 집의 둘째 폰이 통장·반복을 또 적으면 전부 두 벌이 된다
+    var first=el('div','notice',
+      '<b>이미 다른 폰에서 쓰고 있다면</b><br>통장을 여기서 적지 말고<br>먼저 그 폰과 연결하세요.<br>'
+    + '적어 둔 것이 그대로 넘어옵니다.');
+    var fb=gBtn('🔗 연결하러 가기', function(){
+      closeGuide(); go('set');
+      var box=$('#sy-box-off'); if(box && box.scrollIntoView) box.scrollIntoView({ block:'center' });
+    });
+    fb.style.marginTop='10px';
+    first.appendChild(fb);
+    b.appendChild(first);
+  }
 
   b.appendChild(el('div','notice',
     '처음에 완벽하게 맞출<br>필요는 없습니다.<br>'
@@ -6807,22 +6926,32 @@ var findTarget='';
 function countUsing(which, name){
   var isCat=(which==='cat'), n=0;
   liveTx().forEach(function(t){
-    if(isCat ? (t.cat===name) : ((t.target||DEF_TARGET)===name)) n++;
+    if(isCat ? (t.type==='expense' && t.cat===name) : ((t.target||DEF_TARGET)===name)) n++;
   });
   return n;
+}
+// 분류·대상 이름을 바꿀 때 내역과 반복을 같이 바꾼다.
+// 분류 목록은 지출 분류라서 지출 내역·지출 반복만 대상이다(수입 분류 「기타」는 그대로).
+// 반복도 고친 시각을 올려야 상대 폰의 반복이 따라 바뀐다.
+function renameUses(isCat, oldName, newName){
+  var moved=0, now=Date.now();
+  DB.tx.forEach(function(t){
+    if(isCat){ if(t.type==='expense' && t.cat===oldName){ t.cat=newName; t.updated=now; moved++; } }
+    else { if((t.target||DEF_TARGET)===oldName){ t.target=newName; t.updated=now; moved++; } }
+  });
+  DB.rules.forEach(function(r){
+    if(isCat){ if(r.kind==='expense' && r.cat===oldName){ r.cat=newName; r.updated=now; } }
+    else { if((r.target||DEF_TARGET)===oldName){ r.target=newName; r.updated=now; } }
+  });
+  return moved;
 }
 /* 합치기 — 옛 이름으로 적어둔 것을 새 이름으로 옮기고 옛 이름을 없앤다.
    한도와 반복 규칙도 같이 옮긴다. 한도가 양쪽에 다 있으면 새 쪽을 살린다
    (사용자가 남기기로 한 분류의 한도가 더 최근 뜻이라고 본다). */
 function mergeInList(which, oldName, newName){
   var isCat=(which==='cat');
-  var list = isCat ? DB.cats : DB.targets, i, moved=0;
-  DB.tx.forEach(function(t){
-    if(isCat){ if(t.cat===oldName){ t.cat=newName; t.updated=Date.now(); moved++; } }
-    else { if((t.target||DEF_TARGET)===oldName){ t.target=newName; t.updated=Date.now(); moved++; } }
-  });
+  var list = isCat ? DB.cats : DB.targets, i, moved=renameUses(isCat, oldName, newName);
   if(isCat){
-    DB.rules.forEach(function(r){ if(r.cat===oldName) r.cat=newName; });
     if(DB.catBudget){
       if(DB.catBudget[newName]==null && DB.catBudget[oldName]!=null) DB.catBudget[newName]=DB.catBudget[oldName];
       delete DB.catBudget[oldName];
@@ -6856,16 +6985,11 @@ function renameInList(which, oldName, newName, inputEl){
     }
   }
   for(i=0;i<list.length;i++) if(list[i].n===oldName){ list[i].n=newName; break; }
-  var moved=0;
-  DB.tx.forEach(function(t){
-    if(isCat){ if(t.cat===oldName){ t.cat=newName; t.updated=Date.now(); moved++; } }
-    else { if((t.target||DEF_TARGET)===oldName){ t.target=newName; t.updated=Date.now(); moved++; } }
-  });
+  var moved=renameUses(isCat, oldName, newName);
   if(isCat && DB.catBudget && DB.catBudget[oldName]!=null){
     DB.catBudget[newName]=DB.catBudget[oldName];
     delete DB.catBudget[oldName];
   }
-  if(isCat) DB.rules.forEach(function(r){ if(r.cat===oldName) r.cat=newName; });
   save(); renderSet();
   toast(moved ? ('이름을 바꿨습니다 · 옛 내역 '+moved+'건도 같이') : '이름을 바꿨습니다');
 }
@@ -8417,6 +8541,8 @@ function syncLabel(){
   if(!syncReady())  return { txt:'동기화 꺼짐',  bad:false, off:true };
   /* 메모도 같이 본다(2026-12-14) — 하나라도 맞추는 중이면 「중」, 실패면 어느 쪽인지 */
   if(syncBusy || mmBusy) return { txt:'동기화 중…',   bad:false };
+  if(syncCfg.err === OLD_APP_MSG || mmErr === OLD_APP_MSG)
+                    return { txt:'이 폰의 앱이 옛 판입니다', bad:true, err:OLD_APP_MSG };
   if(syncCfg.err)   return { txt:'동기화 실패',  bad:true, err:syncCfg.err };
   if(mmErr)         return { txt:'메모 동기화 실패', bad:true, err:mmErr };
   return { txt:'가계부·메모 동기화 완료 · ' + syncWhen(syncCfg.last), bad:false };
@@ -8672,6 +8798,8 @@ var mmPasting = false, mmSelEd = null, mmSelRange = null;
 var mmSnackT = null, mmSnackFn = null;
 
 /* ── 저장 ─────────────────────────────────────────────────────────── */
+var MM_VER = 1;        // 이 앱이 아는 메모 판 번호
+var mmFresh = {};      // 이 폰에서 방금 만든 메모(닫을 때 비어 있으면 저절로 지운다)
 function mmBlank(){ return { v:1, notes:[], blocks:[], items:[] }; }
 function mmNorm(){
   if(!MM || typeof MM !== 'object' || Array.isArray(MM)) MM = mmBlank();
@@ -8965,7 +9093,8 @@ function mmDrawList(){
   });
   /* 지운 메모 — 되돌리기 줄을 놓쳤어도 다시 살릴 수 있게.
      지운 지 MM_PURGE_DAYS 일이 지나면 완전히 지워지므로(mmPurgeOld) 며칠 남았는지 같이 보여 준다. */
-  var goneAll = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.auto && !n.purged; })
+  // 저절로 지운 빈 메모는 숨기되, 그 사이 상대가 내용을 적었으면 보여 준다(되살릴 수 있게)
+  var goneAll = (MM.notes || []).filter(function(n){ return n && n.deleted && !n.purged && (!n.auto || !mmNoteEmpty(n)); })
     .sort(function(a, b){ return (b.updated || 0) - (a.updated || 0); });
   var gone = goneAll.slice(0, 30);
   if(gone.length){
@@ -9213,6 +9342,7 @@ function mmNew(){
   var now = Date.now();
   var n = { id:uid(), title:'', pin:false, by:mmMe(), updated:now, deleted:false };
   MM.notes.push(n);
+  mmFresh[n.id] = 1;
   mmNewBlock(n.id, 'text');
   mmSave();
   mmOpenNote(n.id);
@@ -9236,8 +9366,11 @@ function mmCloseNote(){
   if(a && a.blur) a.blur();
   mmFlush();
   var n = mmOpen && mmGet('notes', mmOpen);
-  /* 아무것도 안 적고 나온 메모는 조용히 치운다(지운 메모 목록에도 안 보이게 auto 표시) */
-  if(n && !n.deleted && mmNoteEmpty(n)){ n.deleted = true; n.auto = true; mmTouch(n); mmSave(); }
+  /* 아무것도 안 적고 나온 메모는 조용히 치운다(auto 표시 — 비어 있는 동안은 지운 메모 목록에도 안 보인다) */
+  // 이 폰에서 방금 만든 메모가 비어 있을 때만 저절로 지운다.
+  // 상대가 만든 메모는 비어 보여도(아직 내용을 못 받았을 수 있다) 지우지 않는다.
+  if(n && !n.deleted && mmFresh[n.id] && mmNoteEmpty(n)){ n.deleted = true; n.auto = true; mmTouch(n); mmSave(); }
+  if(n) delete mmFresh[n.id];
   mmOpen = null;
   mmHi = {};
   $('#mm-sheet').style.display = 'none';
@@ -11064,6 +11197,7 @@ function mmSyncNow(){
     tries++;
     return mmPull().then(function(p){
       if(p.err) return { err:p.err };
+      if(p.data && (+p.data.v || 0) > MM_VER) return { err: OLD_APP_MSG };
       if(p.data){
         /* 이 폰에 메모가 하나도 없었으면(처음 맞추기) 전부 새것이라 세지 않는다 */
         var chg = [], had = mmHasRows();
@@ -11139,8 +11273,10 @@ function mmOnSave(){
 function memoBoot(){
   mmLoad();
   mmNewLoad();
-  /* 동기화를 안 켠 폰도 30일 지난 것은 비운다(켠 폰은 맞출 때 또 본다) */
-  if(mmPurgeOld()) mmStore();
+  /* 동기화를 안 켠 폰은 여기서 30일 지난 것을 비운다 */
+  // 연결이 켜져 있으면 받기 전에 30일 정리를 하지 않는다(상대가 되살렸을 수 있다).
+  // 정리는 mmSyncNow 가 합친 뒤에 한다.
+  if(!syncReady() && mmPurgeOld()) mmStore();
   mmFileGc();
   mmNewDraw();     /* 홈은 메모를 읽기 전에 그려졌으므로 여기서 한 번 더 */
   $('#mmr-btn').onclick = function(){ if(mmRec && mmRec.state === 'rec') mmRecStop(); else mmRecStart(); };
@@ -11223,24 +11359,42 @@ function memoBoot(){
 load();
 newLoad();
 applyTheme();
-runRules();
-go('home');
-/* 창고 열쇠를 읽어 두고, 연결돼 있으면 곧바로 받아온다.
-   앱을 열 때 받아오는 것이 「상대가 적었는데 나는 안 적은 날」을 메워주는 유일한 길이다. */
+/* 창고 열쇠를 읽어 둔다 */
 syncLoadCfg();
-if(syncReady()){ syncShape = JSON.stringify(syncPayload()); syncNow(true); }
+// 자동 내역은 창고를 받은 뒤에 만든다(받기 전에 만들면 상대가 고치거나 지운 것을 모른다).
+// 연결이 꺼져 있으면 바로 만든다.
+var rulesDay = '';
+function rulesTick(){
+  rulesDay = todayStr();
+  if(runRules()) refreshAfterSync();
+}
+if(!syncReady()){ rulesDay = todayStr(); runRules(); }
+go('home');
+/* 연결돼 있으면 곧바로 받아온다.
+   앱을 열 때 받아오는 것이 「상대가 적었는데 나는 안 적은 날」을 메워주는 유일한 길이다. */
+if(syncReady()){
+  syncShape = JSON.stringify(syncPayload());
+  syncNow(true).then(rulesTick);   // 맞추기에 실패했어도 만든다
+}
 drawSync();
 /* 홈 화면 앱은 완전히 안 끄고 배경에 두는 경우가 많다 — 그 상태로는 위 syncNow(true)가
    다시 안 돈다. 화면이 다시 보이는 순간(다른 앱에서 돌아옴)마다 한 번 더 맞춘다.
-   너무 잦은 호출을 막기 위해 마지막 성공 맞추기가 30초 안이면 건너뛴다(2026-09-14). */
+   너무 잦은 호출을 막기 위해 마지막 성공 맞추기가 30초 안이면 건너뛴다(2026-09-14).
+   날짜가 바뀌었을 때는 30초 안이라도 맞춘다. */
 function onAppVisible(){
-  if(document.visibilityState !== 'visible') return;
-  if(!syncReady()) return;
-  if(Date.now() - syncCfg.last < 30000) return;
-  syncNow(true);
+  if(document.visibilityState !== 'visible'){
+    // 화면이 가려질 때: 올리기를 기다리는 중이면 기다리지 않고 바로 올린다
+    if(syncT){ clearTimeout(syncT); syncT = null; syncNow(true); }
+    return;
+  }
+  var newDay = (rulesDay !== todayStr());   // 앱을 켜 둔 채 날짜가 넘어갔다
+  if(!syncReady()){ if(newDay) rulesTick(); return; }
+  if(!newDay && Date.now() - syncCfg.last < 30000) return;
+  syncNow(true).then(function(){ if(rulesDay !== todayStr()) rulesTick(); });
 }
 document.addEventListener('visibilitychange', onAppVisible);
 window.addEventListener('pageshow', function(e){ if(e.persisted) onAppVisible(); });
+window.addEventListener('online', function(){ if(syncReady() && syncCfg.err) syncNow(true); });
 /* 통장·카드가 하나도 없고 아직 「다 했어요」를 안 눌렀으면 안내부터 띄운다. */
 if(guideNeeded()) openGuide();
 /* 메모는 가계부가 다 뜬 다음에 켠다. 메모 쪽에서 무슨 일이 나도 가계부는 이미 떠 있다. */
