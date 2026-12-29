@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>부부 육아휴직 계산기</title>
+<style>
+.viz-root{
+  color-scheme: light;
+  --bg:#f6f7f9; --surface-1:#ffffff; --line:#e4e6ea; --grid:#eceef1;
+  --text-primary:#191919; --text-secondary:#666666; --text-faint:#8a8f98;
+  --series-mom:#f47230;  /* 엄마: 2번 칸(주황) */
+  --series-dad:#257de0;  /* 아빠: 1번 칸(파랑) */
+  --series-diff:#00b894; /* 나중에 받는 차액: 3번 칸(청록) */
+  --good:#0a7d1c; --good-bg:#e8f6ea; --warn-bg:#fff4dc; --warn-ink:#7a4d00; --bad-bg:#fdeaea; --bad-ink:#a12222;
+  --accent:#2370cd;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])) .viz-root{
+    color-scheme: dark;
+    --bg:#111214; --surface-1:#191919; --line:#2e3034; --grid:#26282b;
+    --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#7c8088;
+    --series-mom:#e76624; --series-dad:#338ced; --series-diff:#00a888;
+    --good:#4cc760; --good-bg:#16301b; --warn-bg:#3a2e12; --warn-ink:#f3c66b; --bad-bg:#3a1a1a; --bad-ink:#f19a9a;
+    --accent:#6aabf1;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0}
+.viz-root{background:var(--bg);color:var(--text-primary);min-height:100vh;
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:15px;line-height:1.55;padding:16px 12px 40px}
+.wrap{max-width:920px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--text-secondary);font-size:13px;margin:0 0 14px}
+.card{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 10px}
+.verdict{font-size:18px;font-weight:700;line-height:1.45}
+.verdict b{color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+.chip.ok{background:var(--good-bg);color:var(--good);border-color:transparent}
+.chip.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:transparent}
+.chip.no{background:var(--bad-bg);color:var(--bad-ink);border-color:transparent}
+.tips{margin:10px 0 0;padding-left:18px;font-size:14px}
+.tips li{margin:3px 0}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px}
+.tile .v{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+@media (max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* 입력 */
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--surface-1);color:var(--text-primary);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
+.tabs button.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+.who{border:1px solid var(--line);border-radius:12px;padding:12px}
+.who h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+label.f{display:block;font-size:13px;color:var(--text-secondary);margin:8px 0 3px}
+input,select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface-1);color:var(--text-primary);width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.row .unit{white-space:nowrap;color:var(--text-secondary);font-size:14px}
+.hint{font-size:12px;color:var(--text-faint);margin-top:3px}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.presets button{border:1px dashed var(--line);background:transparent;color:var(--text-primary);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.presets button:hover{border-style:solid}
+
+/* 그래프 */
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-bottom:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+#chart{position:relative}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tt{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--line);border-radius:10px;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:13px;min-width:150px;display:none;z-index:5}
+.tt .t{font-weight:700;margin-bottom:4px}
+.tt .r{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}
+.tt .r i{display:inline-flex;align-items:center;gap:5px;font-style:normal;color:var(--text-secondary)}
+.easy{font-size:13px;color:var(--text-secondary);margin-top:6px}
+
+/* 표 */
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:12px;color:var(--text-secondary);font-weight:600}
+td.l,th.l{text-align:left}
+td small{color:var(--text-faint);font-size:11px;margin-left:4px}
+tr.sum td{font-weight:700;border-top:2px solid var(--text-primary);border-bottom:none}
+.tag66{display:inline-block;font-size:10px;padding:0 5px;border-radius:4px;background:var(--good-bg);color:var(--good);margin-left:4px;vertical-align:1px}
+.tag66.later{background:var(--warn-bg);color:var(--warn-ink)}
+
+/* 규칙 */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.rules{grid-template-columns:1fr}}
+.rules table{font-size:13px}
+.note{font-size:13px;color:var(--text-secondary)}
+.note li{margin:3px 0}
+a{color:var(--accent)}
+details summary{cursor:pointer;font-weight:600}
+
+/* 먼저 알아 둘 것 */
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.keys{grid-template-columns:1fr}}
+.kp{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kp .kt{font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center}
+.kp .kn{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--text-primary);color:var(--surface-1);font-size:12px;align-items:center;justify-content:center;flex:none}
+.kp p{margin:6px 0 0;font-size:14px;color:var(--text-secondary)}
+.kp p b{color:var(--text-primary)}
+table.plan{margin-top:12px;font-size:13px}
+table.plan td,table.plan th{white-space:normal;vertical-align:top}
+table.plan td:nth-child(-n+2),table.plan th:nth-child(-n+2){width:30%;min-width:96px}
+
+/* 폰: 달별 표를 옆으로 밀지 않고 한눈에 */
+.mo{display:none}
+@media (max-width:640px){
+  .viz-root{padding:12px 8px 32px}
+  .card{padding:14px 12px}
+  #tbl{font-size:13px}
+  #tbl th,#tbl td{padding:6px 3px;white-space:normal;vertical-align:top}
+  #tbl td:first-child{white-space:nowrap}
+  #tbl th:nth-child(2),#tbl td:nth-child(2){display:none} /* 아기 칸은 달 아래에 작게 */
+  #tbl td small{display:block;margin-left:0}
+  #tbl .tag66{margin-left:0}
+  #tbl .pc{display:none}
+}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+
+<h1>부부 육아휴직 계산기</h1>
+<p class="sub">누가 언제 쉬면 매달 얼마 받는지 · 기준: <b>2026년 12월 18일 확인, 2027년에도 같음</b>(고용노동부 자료) · 금액은 세금 떼지 않는 돈(비과세)</p>
+
+<!-- 먼저 알아 둘 것 -->
+<div class="card" id="keyCard">
+  <h2>먼저 알아 둘 것</h2>
+  <div class="keys">
+    <div class="kp">
+      <div class="kt"><span class="kn">1</span>6+6은 「같이 쉬는 달」이 아닙니다</div>
+      <p>엄마·아빠 <b>둘 다 아기 18개월 전에 휴직을 시작</b>하기만 하면 됩니다. 같이 쉬어도, 차례로 쉬어도, 사이가 떨어져도 됩니다.<br>마감: 늦게 쉬는 사람이 <b id="kDead"></b>까지 시작(정확히는 태어난 날부터 18개월이 되기 전).</p>
+    </div>
+    <div class="kp">
+      <div class="kt"><span class="kn">2</span>6개월씩 써야 꽉 채워 받습니다</div>
+      <p>6+6으로 더 받는 돈은 4~6개월째에 몰려 있어서, 한 사람이 짧게 쓰면 확 줄어듭니다. <span id="kGain"></span></p>
+    </div>
+    <div class="kp">
+      <div class="kt"><span class="kn">3</span>최대 1년 6개월씩 (조건 있음)</div>
+      <p>기본은 각자 1년입니다. <b>둘 다 3개월 이상 쓰면 각자 1년 6개월</b>까지 됩니다. 엄마의 추가 6개월은 아빠가 3개월을 다 쓴 뒤에 신청합니다. 아이가 초등학교 2학년(만 8세)일 때까지, 최대 4번에 나눠 쓸 수 있습니다.</p>
+    </div>
+    <div class="kp">
+      <div class="kt"><span class="kn">4</span>성과급이 출근율대로 나온다면</div>
+      <p>휴직을 미뤄도 성과급 손해는 없어지지 않고, <b>어느 해 성과급이 깎이느냐</b>만 바뀝니다. 쉴 때는 <b>반기 하나를 통째로</b> 쉬어야 덜 깎입니다. 미루는 게 이득인 건 「쉬려던 해만 좋고 그 뒤가 나빠질 때」뿐입니다.</p>
+    </div>
+  </div>
+  <div class="tblwrap">
+    <table class="plan">
+      <tr><th class="l">그때 회사 상황</th><th class="l">아빠 선택</th><th class="l">결과</th></tr>
+      <tr><td class="l">하반기가 나쁠 것 같음</td><td class="l">그 하반기를 통째로 쉼</td><td class="l"><span class="kDeadS"></span> 전에 시작하면 6+6도 받음. 엄마 추가 6개월도 가능</td></tr>
+      <tr><td class="l">1년 내내 좋음</td><td class="l">성과급을 받고 나중에 쉼</td><td class="l">6+6(<span id="kG6b"></span>)은 포기. 아빠 휴직과 엄마 추가 6개월은 나중에도 가능</td></tr>
+      <tr><td class="l">나중에 나빠짐</td><td class="l">그때 쉼(최대 1년 6개월)</td><td class="l">6+6은 없음. 아빠가 3개월 쓴 뒤 엄마 추가 6개월 가능</td></tr>
+    </table>
+  </div>
+  <p class="note" style="margin:8px 0 0">정할 시점은 <span class="kDeadS"></span> 전 한 번입니다. 그때 회사 분위기를 보고 마감 전에 시작할지, 성과급을 받고 미룰지만 고르면 됩니다.</p>
+</div>
+
+<!-- 결론 -->
+<div class="card" id="summary">
+  <div class="verdict" id="verdict"></div>
+  <div class="chips" id="chips"></div>
+  <ul class="tips" id="tips"></ul>
+  <div class="tiles">
+    <div class="tile"><div class="k">부부 합계</div><div class="v" id="tTotal"></div></div>
+    <div class="tile"><div class="k"><span class="sw" style="background:var(--series-mom)"></span>엄마</div><div class="v" id="tMom"></div></div>
+    <div class="tile"><div class="k"><span class="sw" style="background:var(--series-dad)"></span>아빠</div><div class="v" id="tDad"></div></div>
+    <div class="tile"><div class="k">6+6 덕분에 더 받는 돈</div><div class="v" id="tGain"></div></div>
+  </div>
+</div>
+
+<!-- 입력 -->
+<div class="card">
+  <h2>우리 계획 넣기</h2>
+  <div class="row" style="max-width:420px">
+    <div style="flex:1">
+      <label class="f" for="birth">출산 예정 달</label>
+      <input type="month" id="birth" value="2027-05" min="2026-01" max="2029-12">
+    </div>
+  </div>
+  <div class="hint">예정일을 아직 모르면 대충 넣어도 됩니다. 달력 이름만 바뀌고 금액은 같습니다.</div>
+
+  <div class="grid2" style="margin-top:12px">
+    <div class="who">
+      <h3><span class="sw" style="background:var(--series-mom)"></span>엄마</h3>
+      <label class="f" for="mWage">통상임금(한 달, 세전)</label>
+      <div class="row"><input type="number" id="mWage" value="300" min="0" step="10" inputmode="numeric"><span class="unit">만 원</span></div>
+      <label class="f" for="mStart">육아휴직 시작</label>
+      <select id="mStart"></select>
+      <div class="hint">출산휴가(90일)는 빼고 고르세요. 출산휴가에 이어 쓰면 출산휴가가 끝나는 달(보통 아기 2~3개월)입니다.</div>
+      <label class="f" for="mLen">육아휴직 기간</label>
+      <select id="mLen"></select>
+    </div>
+    <div class="who">
+      <h3><span class="sw" style="background:var(--series-dad)"></span>아빠</h3>
+      <label class="f" for="dWage">통상임금(한 달, 세전)</label>
+      <div class="row"><input type="number" id="dWage" value="400" min="0" step="10" inputmode="numeric"><span class="unit">만 원</span></div>
+      <label class="f" for="dStart">육아휴직 시작</label>
+      <select id="dStart"></select>
+      <label class="f" for="dLen">육아휴직 기간</label>
+      <select id="dLen"></select>
+    </div>
+  </div>
+  <div class="hint" style="margin-top:8px">통상임금 = 매달 고정으로 받는 돈(기본급 + 고정수당). 상여금·성과급·야근수당은 빼고 넣으세요. 급여명세서나 회사 인사팀에서 확인할 수 있습니다. 월급(세전)보다 보통 적습니다. <b>대략이면 충분합니다</b>: 450만 원 이상이면 정확히 몰라도 결과가 같고, 그보다 적어도 10만 원 단위로 넣으면 됩니다.</div>
+  <div class="presets">
+    <span class="hint" style="align-self:center;margin:0">예시로 바꿔 보기:</span>
+    <button data-p="a">엄마 1년 → 아빠 6개월</button>
+    <button data-p="b">둘 다 6개월씩 차례로</button>
+    <button data-p="c">엄마 1년 6개월 + 아빠 3개월 같이</button>
+    <button data-p="d">아빠가 늦게(아기 20개월) 시작</button>
+  </div>
+  <div class="hint" id="saveNote" style="margin-top:10px"></div>
+</div>
+
+<!-- 그래프 -->
+<div class="card">
+  <h2>달마다 들어오는 돈</h2>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--series-mom)"></span>엄마</span>
+    <span><span class="sw" style="background:var(--series-dad)"></span>아빠</span>
+    <span><span class="sw" style="background:var(--series-diff)"></span>나중에 몰아서 받는 6+6 차액</span>
+  </div>
+  <div id="chart"><div class="tt" id="tt"></div></div>
+  <div class="easy" id="easy"></div>
+</div>
+
+<!-- 표 -->
+<div class="card">
+  <h2>달별 표</h2>
+  <div class="tblwrap"><table id="tbl"></table></div>
+  <p class="note" style="margin:8px 0 0">「휴직한 달」 기준입니다. 실제 입금은 보통 그 다음 달입니다(휴직 1개월 지난 뒤부터 매달 신청).</p>
+</div>
+
+<!-- 규칙 -->
+<div class="card">
+  <h2>계산에 쓴 규칙 (2026년 12월 기준, 2027년 그대로)</h2>
+  <div class="rules">
+    <div>
+      <b>보통 육아휴직</b>
+      <table>
+        <tr><th class="l">몇 개월째</th><th>받는 비율</th><th>한 달 최대</th></tr>
+        <tr><td class="l">1~3개월째</td><td>통상임금 100%</td><td>250만 원</td></tr>
+        <tr><td class="l">4~6개월째</td><td>100%</td><td>200만 원</td></tr>
+        <tr><td class="l">7개월째부터</td><td>80%</td><td>160만 원</td></tr>
+        <tr><td class="l">최저</td><td></td><td>70만 원</td></tr>
+      </table>
+    </div>
+    <div>
+      <b>6+6 부모 함께 육아휴직 (첫 6개월만)</b>
+      <table>
+        <tr><th class="l">몇 개월째</th><th>받는 비율</th><th>한 달 최대</th></tr>
+        <tr><td class="l">1·2개월째</td><td>100%</td><td>250만 원</td></tr>
+        <tr><td class="l">3개월째</td><td>100%</td><td>300만 원</td></tr>
+        <tr><td class="l">4개월째</td><td>100%</td><td>350만 원</td></tr>
+        <tr><td class="l">5개월째</td><td>100%</td><td>400만 원</td></tr>
+        <tr><td class="l">6개월째</td><td>100%</td><td>450만 원</td></tr>
+      </table>
+    </div>
+  </div>
+  <ul class="note" style="margin-top:12px;padding-left:18px">
+    <li><b>6+6 조건:</b> 엄마·아빠 <b>둘 다</b> 아기가 태어난 지 18개월이 되기 전에 휴직을 <b>시작</b>해야 합니다. 같이 쉬어도, 차례로 쉬어도 됩니다.</li>
+    <li><b>특례 개월 수:</b> 둘이 <b>공통으로 쓴 기간</b>까지만 붙습니다. 엄마 12개월·아빠 3개월이면 둘 다 3개월째까지만 6+6 금액이고, 엄마 4~6개월째는 보통 금액입니다.</li>
+    <li><b>먼저 쉰 사람:</b> 처음엔 보통 금액을 받고, 배우자가 휴직해서 급여를 신청할 때 <b>차액을 한꺼번에</b> 받습니다(그래프의 청록색).</li>
+    <li><b>1년 6개월:</b> 엄마·아빠 둘 다 3개월 이상 쓰면 각자 최대 1년 6개월까지 쓸 수 있습니다. 아니면 각자 1년까지.</li>
+    <li><b>옛 기준과 헷갈리는 숫자:</b> 「7개월째부터 150만 원」·「25%는 복직 뒤에 지급(사후지급)」은 <b>2024년까지</b>의 규칙입니다. 2025년 1월부터 160만 원으로 올랐고, 사후지급은 없어져 휴직 중에 전액을 받습니다.</li>
+    <li><b>2027년:</b> 국회가 12월 2일 확정한 2027년 예산에 육아휴직 급여 상한을 바꾸는 내용은 없습니다. 바뀌는 것은 회사가 받는 남성 육아휴직 지원금(월 10만 → 20만 원) 정도입니다.</li>
+    <li>계산은 휴직을 「달」 단위로 꽉 채워 쓴다고 보고 했습니다. 달 중간에 시작하면 날짜만큼 나눠서 나옵니다. 정확한 금액은 고용24에서 신청할 때 확정됩니다.</li>
+  </ul>
+  <details style="margin-top:10px">
+    <summary>출처 (공식 자료)</summary>
+    <ul class="note" style="padding-left:18px">
+      <li><a href="https://www.moel.go.kr/common/downloadFile.do?bbs_id=29&amp;bbs_seq=20241201710&amp;file_ext=pdf&amp;file_seq=20250100796" target="_blank" rel="noopener">고용노동부 「2025년 확 달라지는 육아지원제도 — 자주 묻는 질문과 답변」</a> — 보통·6+6 상한, 사후지급 폐지, 1년 6개월</li>
+      <li><a href="https://www.moel.go.kr/common/downloadFile.do?file_seq=20261200428&amp;bbs_seq=20348&amp;bbs_id=12&amp;file_ext=pdf" target="_blank" rel="noopener">고용노동부 보도참고자료 「2027년도 고용노동부 예산 국회 의결」(2026.12.3.)</a> — 2027년 달라지는 점</li>
+      <li><a href="https://www.moel.go.kr/minwon/fastcounsel/fastcounselView.do?inetDcssMngId=202501080921114370503" target="_blank" rel="noopener">고용노동부 질의회시 — 먼저 쉰 부모의 차액 지급 순서</a></li>
+      <li><a href="https://www.moel.go.kr/minwon/fastcounsel/fastcounselView.do?inetDcssMngId=202501071103363740877" target="_blank" rel="noopener">고용노동부 질의회시 — 18개월 요건, 공통 사용 기간 기준, 기간이 겹치지 않아도 적용</a></li>
+      <li><a href="https://www.korea.kr/news/policyNewsView.do?newsId=148969857" target="_blank" rel="noopener">정책브리핑 — 단기 육아휴직(1~2주) 2026.8.20. 시행</a></li>
+      <li>신청: <a href="https://www.work24.go.kr" target="_blank" rel="noopener">고용24</a> · 문의: 고용노동부 고객상담센터 1350</li>
+    </ul>
+  </details>
+</div>
+
+</div>
+</div>
+
+<script>
+/* ===== 규칙 (2026.12 확인, 단위: 원) ===== */
+const MAN = 10000;
+const SPECIAL_CAP = [250, 250, 300, 350, 400, 450].map(v => v * MAN); // 6+6 1~6개월째
+const FLOOR = 70 * MAN;
+function generalPay(wage, i) {            // i = 그 사람의 몇 개월째(1부터)
+  if (!wage) return 0;                     // 통상임금을 아직 안 넣음
+  let amt, cap;
+  if (i <= 3)      { amt = wage;               cap = 250 * MAN; }
+  else if (i <= 6) { amt = wage;               cap = 200 * MAN; }
+  else             { amt = Math.floor(wage * 0.8); cap = 160 * MAN; }
+  return Math.max(FLOOR, Math.min(amt, cap));
+}
+function specialPay(wage, i) {
+  if (!wage) return 0;
+  return Math.max(FLOOR, Math.min(wage, SPECIAL_CAP[i - 1]));
+}
+
+/* ===== 계산 (입력 → 달별 결과) =====
+   start = 아기가 태어난 달로부터 몇 달 뒤 시작(0 = 태어난 달), len = 개월 수 */
+function compute(p) {
+  const m = { ...p.mom }, d = { ...p.dad };
+  const warn = [];
+  // 1년 6개월 조건
+  const both3 = m.len >= 3 && d.len >= 3;
+  const maxLen = both3 ? 18 : 12;
+  for (const [who, x, name] of [["mom", m, "엄마"], ["dad", d, "아빠"]]) {
+    if (x.len > maxLen) {
+      warn.push(`${name} 휴직은 ${maxLen}개월까지만 계산했습니다(1년 넘게 쓰려면 둘 다 3개월 이상 써야 함).`);
+      x.len = maxLen;
+    }
+  }
+  // 6+6 조건
+  const bothUse = m.len > 0 && d.len > 0;
+  const within18 = m.start <= 17 && d.start <= 17;
+  const k = (bothUse && within18) ? Math.min(m.len, d.len, 6) : 0;  // 둘 다 특례를 받는 개월 수
+  let why66 = "";
+  if (!bothUse) why66 = "한 사람만 휴직해서 6+6이 안 됩니다";
+  else if (!within18) why66 = (m.start > 17 ? "엄마" : "아빠") + " 휴직 시작이 아기 18개월을 넘어 6+6이 안 됩니다";
+
+  // 먼저 시작한 사람: 배우자가 휴직을 시작하기 전 달의 특례분은 보통 금액만 먼저, 차액은 배우자 첫 신청 때
+  let first = null, secondStart = null;
+  if (k > 0 && m.start !== d.start) {
+    first = m.start < d.start ? "mom" : "dad";
+    secondStart = Math.max(m.start, d.start);
+  }
+  const rows = new Map(); // key: 출생월 기준 offset
+  const row = o => { if (!rows.has(o)) rows.set(o, { o, mom: 0, dad: 0, diff: 0, momI: 0, dadI: 0, mom66: false, dad66: false, momDef: false, dadDef: false, diffWho: "" }); return rows.get(o); };
+  const tot = { mom: 0, dad: 0, diff: 0, momGeneral: 0, dadGeneral: 0 };
+  let diffSum = 0;
+  for (const [who, x] of [["mom", m], ["dad", d]]) {
+    for (let i = 1; i <= x.len; i++) {
+      const o = x.start + i - 1;
+      const gen = generalPay(x.wage, i);
+      const isSp = i <= k;
+      const sp = isSp ? specialPay(x.wage, i) : gen;
+      let paidNow = sp, deferred = false;
+      if (isSp && who === first && o < secondStart) { paidNow = gen; diffSum += sp - gen; deferred = sp > gen; }
+      const r = row(o);
+      r[who] = paidNow; r[who + "I"] = i; r[who + "66"] = isSp && !deferred && sp > gen; r[who + "Def"] = deferred;
+      tot[who] += paidNow;
+      tot[who + "General"] += gen;
+    }
+  }
+  if (diffSum > 0) {
+    const r = row(secondStart + 1);
+    r.diff = diffSum; r.diffWho = first;
+    tot.diff = diffSum;
+  }
+  const momAll = tot.mom + (first === "mom" ? diffSum : 0);
+  const dadAll = tot.dad + (first === "dad" ? diffSum : 0);
+  const total = momAll + dadAll;
+  const totalGeneral = tot.momGeneral + tot.dadGeneral;
+  // 빈 달 채우기
+  const keys = [...rows.keys()];
+  if (keys.length) {
+    const lo = Math.min(...keys), hi = Math.max(...keys);
+    for (let o = lo; o <= hi; o++) row(o);
+  }
+  const list = [...rows.values()].sort((a, b) => a.o - b.o);
+  return { list, k, why66, warn, both3, maxLen, momAll, dadAll, total, gain: total - totalGeneral, diffSum, first, secondStart, m, d };
+}
+
+/* ===== 화면 ===== */
+const $ = id => document.getElementById(id);
+const fmtMan = won => {
+  const v = won / MAN;
+  return (Math.round(v * 10) / 10).toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "만";
+};
+const fmtWon = won => fmtMan(won) + " 원";
+function monthName(offset) {
+  const [y, mo] = $("birth").value.split("-").map(Number);
+  const t = new Date(y, mo - 1 + offset, 1);
+  return { y: t.getFullYear(), m: t.getMonth() + 1 };
+}
+const ym = o => { const t = monthName(o); return `${t.y}년 ${t.m}월`; };
+const ymShort = o => { const t = monthName(o); return `${String(t.y).slice(2)}.${t.m}`; };
+const babyAge = o => o === 0 ? "태어난 달" : `${o}개월`;
+
+function fillSelects() {
+  for (const id of ["mStart", "dStart"]) {
+    const s = $(id), cur = s.value;
+    s.innerHTML = "";
+    for (let o = 0; o <= 36; o++) {
+      const op = document.createElement("option");
+      op.value = o;
+      op.textContent = (o === 0 ? "태어난 달" : `아기 ${o}개월`) + ` (${ym(o)})` + (o > 17 ? " · 6+6 안 됨" : "");
+      s.appendChild(op);
+    }
+    if (cur !== "") s.value = cur;
+  }
+  for (const id of ["mLen", "dLen"]) {
+    const s = $(id), cur = s.value;
+    s.innerHTML = "";
+    for (let n = 0; n <= 18; n++) {
+      const op = document.createElement("option");
+      op.value = n;
+      op.textContent = n === 0 ? "안 씀" : (n === 12 ? "12개월 (1년)" : n === 18 ? "18개월 (1년 6개월)" : `${n}개월`);
+      s.appendChild(op);
+    }
+    if (cur !== "") s.value = cur;
+  }
+}
+
+const PRESETS = {
+  a: { mStart: 3, mLen: 12, dStart: 15, dLen: 6 },
+  b: { mStart: 3, mLen: 6,  dStart: 9,  dLen: 6 },
+  c: { mStart: 3, mLen: 18, dStart: 3,  dLen: 3 },
+  d: { mStart: 3, mLen: 12, dStart: 20, dLen: 6 },
+};
+function applyPreset(p) { for (const k in p) $(k).value = p[k]; update(); }
+
+function readInputs() {
+  const num = id => Math.max(0, Number($(id).value) || 0);
+  return {
+    mom: { wage: Math.round(num("mWage") * MAN), start: num("mStart"), len: num("mLen") },
+    dad: { wage: Math.round(num("dWage") * MAN), start: num("dStart"), len: num("dLen") },
+  };
+}
+
+function update() {
+  const inp = readInputs();
+  const r = compute(inp);
+  saveState();
+
+  // 먼저 알아 둘 것 (출산 달·통상임금에 맞춰 바뀜)
+  $("kDead").textContent = `아기 17개월(${ym(17)})`;
+  document.querySelectorAll(".kDeadS").forEach(e => e.textContent = ym(17));
+  const gainN = n => [inp.mom.wage, inp.dad.wage].reduce((s, w) => { for (let i = 1; i <= n; i++) s += specialPay(w, i) - generalPay(w, i); return s; }, 0);
+  const haveW = inp.mom.wage > 0 && inp.dad.wage > 0;
+  $("kGain").innerHTML = haveW
+    ? `지금 넣은 통상임금이면 <b>둘 다 6개월: +${fmtWon(gainN(6))}</b>, 짧은 쪽이 3개월이면 +${fmtWon(gainN(3))}입니다.`
+    : `엄마·아빠 통상임금을 넣으면 금액이 나옵니다.`;
+  $("kG6b").textContent = haveW ? "+" + fmtWon(gainN(6)) : "더 받는 돈";
+
+  // 결론
+  const lastO =r.list.length ? r.list[r.list.length - 1].o : 0;
+  const firstO = r.list.length ? r.list[0].o : 0;
+  $("verdict").innerHTML = r.total > 0
+    ? `이 계획이면 휴직 동안 부부가 받는 돈은 <b>총 ${fmtWon(r.total)}</b>입니다.` +
+      (r.k > 0 ? ` 6+6 덕분에 <b>${fmtWon(r.gain)}</b>을 더 받습니다.` : ` 6+6은 적용되지 않습니다.`)
+    : "엄마나 아빠의 휴직 기간을 넣어 주세요.";
+  const chips = [];
+  if (r.k > 0) chips.push(`<span class="chip ok">✓ 6+6 적용 · 둘 다 ${r.k}개월째까지</span>`);
+  else if (r.total > 0) chips.push(`<span class="chip no">✕ ${r.why66}</span>`);
+  chips.push(r.both3 ? `<span class="chip ok">✓ 각자 최대 1년 6개월 가능</span>` : `<span class="chip warn">! 각자 최대 1년 (둘 다 3개월 이상 쓰면 1년 6개월)</span>`);
+  if (r.diffSum > 0) chips.push(`<span class="chip warn">${r.first === "mom" ? "엄마" : "아빠"} 차액 ${fmtWon(r.diffSum)}은 ${ym(r.secondStart + 1)}쯤 한꺼번에</span>`);
+  $("chips").innerHTML = chips.join("");
+
+  // 할 일·해결책
+  const tips = [...r.warn];
+  if ((r.m.len > 0 && !inp.mom.wage) || (r.d.len > 0 && !inp.dad.wage)) tips.push(`<b>${!inp.mom.wage && r.m.len > 0 ? "엄마" : "아빠"} 통상임금</b>을 넣어 주세요. 빈칸이면 0원으로 계산합니다.`);
+  if (r.m.len > 0 && r.m.start <= 1) tips.push(`엄마는 <b>출산휴가(90일, 출산 뒤 45일 이상)</b>가 먼저라 보통 아기 2~3개월째부터 육아휴직을 시작합니다. 출산휴가 동안은 이 계산과 별도로 출산휴가 급여가 나옵니다.`);
+  if (r.k === 0 && r.m.len > 0 && r.d.len > 0 && (r.m.start > 17 || r.d.start > 17)) {
+    const alt = JSON.parse(JSON.stringify(inp));
+    if (alt.mom.start > 17) alt.mom.start = 17;
+    if (alt.dad.start > 17) alt.dad.start = 17;
+    const r2 = compute(alt);
+    tips.push(`해결책: ${r.m.start > 17 ? "엄마" : "아빠"} 시작을 <b>아기 17개월(${ym(17)})</b>까지 당기면 6+6이 붙어 <b>${fmtWon(r2.total - r.total)}</b> 더 받습니다.`);
+  }
+  if (r.k > 0 && r.k < 6) {
+    const longer = r.m.len > r.d.len ? "엄마" : "아빠", shorter = longer === "엄마" ? "아빠" : "엄마";
+    if (r.m.len !== r.d.len) tips.push(`6+6은 짧게 쓴 사람 기준이라 ${longer}의 ${r.k + 1}~6개월째는 보통 금액입니다. ${shorter}가 ${Math.min(6, Math.max(r.m.len, r.d.len))}개월까지 쓰면 둘 다 특례가 늘어납니다.`);
+  }
+  if (r.k > 0 && (inp.mom.wage <= 250 * MAN && inp.dad.wage <= 250 * MAN)) {
+    tips.push(`두 분 통상임금이 모두 250만 원 이하라 6+6 상한까지 가지 않아, 늘어나는 돈이 작습니다(통상임금이 높을수록 6+6 효과가 큼).`);
+  }
+  if (r.total > 0) tips.push(`휴직은 ${ym(firstO)}부터 ${ym(lastO)}까지 이어집니다. 휴직 30일 전까지 회사에 신청, 급여는 휴직 1개월 뒤부터 고용24에서 매달 신청합니다(휴직 끝난 뒤 12개월 안에 안 하면 못 받음).`);
+  $("tips").innerHTML = tips.map(t => `<li>${t}</li>`).join("");
+
+  $("tTotal").textContent = fmtWon(r.total);
+  $("tMom").textContent = fmtWon(r.momAll);
+  $("tDad").textContent = fmtWon(r.dadAll);
+  $("tGain").textContent = r.k > 0 ? "+" + fmtWon(r.gain) : "0원";
+
+  drawChart(r);
+  drawTable(r);
+}
+
+/* ===== 그래프 (SVG, 쌓은 막대) ===== */
+function niceMax(v) {
+  if (v <= 0) return 100 * MAN;
+  const steps = [100, 200, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000];
+  for (const s of steps) if (v <= s * MAN) return s * MAN;
+  return Math.ceil(v / (1000 * MAN)) * 1000 * MAN;
+}
+function drawChart(r) {
+  const box = $("chart");
+  box.querySelectorAll("svg").forEach(s => s.remove());
+  const data = r.list;
+  if (!data.length) { $("easy").textContent = ""; return; }
+  const W = Math.max(320, box.clientWidth || 800), H = 260;
+  const pad = { l: 46, r: 8, t: 10, b: 30 };
+  const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const maxV = niceMax(Math.max(...data.map(x => x.mom + x.dad + x.diff)));
+  const n = data.length, band = iw / n;
+  const bw = Math.max(4, Math.min(28, band * 0.72));
+  const y = v => pad.t + ih - (v / maxV) * ih;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "달마다 엄마·아빠가 받는 육아휴직 급여 막대그래프");
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) { const v = String(attrs[k]); if ((k === "fill" || k === "stroke") && v.startsWith("var(")) e.style[k] = v; else e.setAttribute(k, v); } parent.appendChild(e); return e; };
+  const C = n => `var(${n})`; // 화면 밝기 설정이 바뀌어도 색이 따라가도록 CSS 변수 그대로 사용
+  // 격자·눈금
+  for (let i = 0; i <= 4; i++) {
+    const v = maxV * i / 4, yy = y(v);
+    el("line", { x1: pad.l, x2: W - pad.r, y1: yy, y2: yy, stroke: i === 0 ? C("--line") : C("--grid"), "stroke-width": 1 });
+    const t = el("text", { x: pad.l - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: C("--text-secondary") });
+    t.textContent = i === 0 ? "0" : fmtMan(v);
+  }
+  // 막대
+  const every = n > 30 ? 6 : n > 16 ? 3 : n > 8 ? 2 : 1;
+  const GAP = 2;
+  data.forEach((d, idx) => {
+    const cx = pad.l + band * idx + band / 2, x = cx - bw / 2;
+    const segs = [["mom", d.mom, C("--series-mom")], ["dad", d.dad, C("--series-dad")], ["diff", d.diff, C("--series-diff")]].filter(s => s[1] > 0);
+    let acc = 0;
+    segs.forEach((s, si) => {
+      const y0 = y(acc), y1 = y(acc + s[1]);
+      const top = si === segs.length - 1;
+      let h = Math.max(1, y0 - y1 - (si > 0 ? GAP : 0));
+      const yTop = y1;
+      if (top) {
+        const rr = Math.min(4, h, bw / 2);
+        const yb = yTop + h;
+        el("path", { d: `M${x},${yb} V${yTop + rr} Q${x},${yTop} ${x + rr},${yTop} H${x + bw - rr} Q${x + bw},${yTop} ${x + bw},${yTop + rr} V${yb} Z`, fill: s[2] });
+      } else {
+        el("rect", { x, y: yTop, width: bw, height: h, fill: s[2] });
+      }
+      acc += s[1];
+    });
+    if (idx % every === 0 || idx === n - 1) {
+      const t = el("text", { x: cx, y: H - pad.b + 16, "text-anchor": "middle", "font-size": 11, fill: C("--text-secondary") });
+      t.textContent = ymShort(d.o);
+    }
+    // 마우스 올리는 영역(막대보다 넓게)
+    const hit = el("rect", { x: pad.l + band * idx, y: pad.t, width: band, height: ih, fill: "transparent" });
+    hit.style.cursor = "pointer";
+    const show = ev => showTip(ev, d);
+    hit.addEventListener("mousemove", show);
+    hit.addEventListener("click", show);
+    hit.addEventListener("mouseleave", () => $("tt").style.display = "none");
+  });
+  box.appendChild(svg);
+  // 쉽게 말하면
+  const peak = data.reduce((a, b) => (a.mom + a.dad + a.diff >= b.mom + b.dad + b.diff ? a : b));
+  const both = data.filter(x => x.mom > 0 && x.dad > 0).length;
+  $("easy").innerHTML = `쉽게 말하면: 가장 많이 들어오는 달은 <b>${ym(peak.o)}</b>(${fmtWon(peak.mom + peak.dad + peak.diff)})` +
+    (both ? `, 둘이 같이 쉬는 달은 ${both}개월` : `, 둘이 같이 쉬는 달은 없음`) + `. 막대에 마우스를 올리거나 누르면 금액이 보입니다.`;
+}
+function showTip(ev, d) {
+  const tt = $("tt"), box = $("chart").getBoundingClientRect();
+  const line = (color, name, v, extra = "") => v > 0 ? `<div class="r"><i><span class="sw" style="background:var(${color})"></span>${name}${extra}</i><b>${fmtWon(v)}</b></div>` : "";
+  tt.innerHTML = `<div class="t">${ym(d.o)} · 아기 ${babyAge(d.o)}</div>` +
+    line("--series-mom", "엄마", d.mom, d.momI ? ` ${d.momI}개월째${d.mom66 ? " · 6+6" : d.momDef ? " · 차액은 나중" : ""}` : "") +
+    line("--series-dad", "아빠", d.dad, d.dadI ? ` ${d.dadI}개월째${d.dad66 ? " · 6+6" : d.dadDef ? " · 차액은 나중" : ""}` : "") +
+    line("--series-diff", (d.diffWho === "mom" ? "엄마" : "아빠") + " 차액", d.diff) +
+    (d.mom + d.dad + d.diff > 0 ? `<div class="r" style="border-top:1px solid var(--line);margin-top:4px;padding-top:4px"><i>합계</i><b>${fmtWon(d.mom + d.dad + d.diff)}</b></div>` : `<div class="r"><i>휴직 없음</i></div>`);
+  tt.style.display = "block";
+  let x = ev.clientX - box.left + 12, yy = ev.clientY - box.top - 10;
+  if (x + tt.offsetWidth > box.width) x = ev.clientX - box.left - tt.offsetWidth - 12;
+  tt.style.left = Math.max(0, x) + "px"; tt.style.top = Math.max(0, yy) + "px";
+}
+
+/* ===== 표 ===== */
+function drawTable(r) {
+  const cell = (v, i, sp, def) => v > 0 ? `${fmtMan(v)}<small>${i}개월째</small>${sp ? '<span class="tag66">6+6</span>' : def ? '<span class="tag66 later"><span class="pc">차액 </span>나중에</span>' : ""}` : "";
+  let h = `<tr><th class="l">달</th><th class="l">아기</th><th>엄마</th><th>아빠</th><th><span class="pc">나중에 받는 </span>차액</th><th>합계</th></tr>`;
+  for (const d of r.list) {
+    const s = d.mom + d.dad + d.diff;
+    h += `<tr><td class="l">${ym(d.o)}<small class="mo">${d.o === 0 ? "태어난 달" : `아기 ${d.o}개월`}</small></td><td class="l">${babyAge(d.o)}</td><td>${cell(d.mom, d.momI, d.mom66, d.momDef)}</td><td>${cell(d.dad, d.dadI, d.dad66, d.dadDef)}</td><td>${d.diff ? fmtMan(d.diff) + `<small>${d.diffWho === "mom" ? "엄마" : "아빠"} 몫</small>` : ""}</td><td>${s ? fmtMan(s) : "-"}</td></tr>`;
+  }
+  const mSum = r.list.reduce((a, b) => a + b.mom, 0), dSum = r.list.reduce((a, b) => a + b.dad, 0);
+  h += `<tr class="sum"><td class="l">합계</td><td></td><td>${fmtMan(mSum)}</td><td>${fmtMan(dSum)}</td><td>${r.diffSum ? fmtMan(r.diffSum) : ""}</td><td>${fmtMan(r.total)}</td></tr>`;
+  h += `<tr><td class="l" colspan="6" style="text-align:left;color:var(--text-secondary);font-weight:400;border-bottom:none">단위: 만 원 · 6+6을 안 썼다면 총 ${fmtWon(r.total - r.gain)}</td></tr>`;
+  $("tbl").innerHTML = h;
+}
+
+/* ===== 저장 =====
+   어디서나: 이 기기 localStorage("yh_calc_v1").
+   클로드 아티팩트에서: 계정 저장(db 문서 state/main = {v, at, s})도 함께 → 같은 계정으로 연 다른 폰과 같은 값. */
+const KEY = "yh_calc_v1";
+const FIELDS = ["birth", "mWage", "dWage", "mStart", "mLen", "dStart", "dLen"];
+const NOTE_LOCAL = "입력한 값은 이 기기(브라우저)에 저장됩니다.";
+const NOTE_SAVED = "계정에 저장됨 · 같은 계정으로 연 다른 폰에도 같은 값이 보입니다.";
+const note = t => { $("saveNote").textContent = t; };
+const readState = () => Object.fromEntries(FIELDS.map(k => [k, $(k).value]));
+function applyState(s) {
+  if (!s || typeof s !== "object") return;
+  const busy = document.activeElement, str = v => String(v);
+  if (s.birth && /^\d{4}-\d{2}$/.test(str(s.birth)) && $("birth") !== busy && str(s.birth) !== $("birth").value) { $("birth").value = str(s.birth); fillSelects(); }
+  for (const k of ["mWage", "dWage"]) if (s[k] && $(k) !== busy) $(k).value = str(s[k]);
+  for (const k of ["mStart", "mLen", "dStart", "dLen"]) if (s[k] !== undefined && s[k] !== null && s[k] !== "" && $(k) !== busy) $(k).value = str(s[k]);
+}
+const cloud = { ref: null, ready: false, last: "", at: 0, busy: false, timer: 0, retried: false };
+function saveState() {
+  const j = JSON.stringify(readState());
+  try { localStorage.setItem(KEY, j); } catch (e) {}
+  if (!cloud.ready || j === cloud.last) return;   // 계정 저장은 처음 읽기가 끝난 뒤, 바뀐 것만
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(pushCloud, 800);
+  note("저장 중…");
+}
+async function pushCloud() {
+  if (cloud.busy) { cloud.timer = setTimeout(pushCloud, 800); return; }   // 한 번에 한 번만 쓰기
+  const s = readState(), j = JSON.stringify(s);
+  if (j === cloud.last) { note(NOTE_SAVED); return; }
+  cloud.busy = true;
+  const at = Math.max(Date.now(), cloud.at + 1);
+  try {
+    await cloud.ref.set({ v: 1, at, s });
+    cloud.last = j; cloud.at = at; cloud.retried = false; note(NOTE_SAVED);
+  } catch (e) {
+    if (e && e.code === "unavailable" && !cloud.retried) { cloud.retried = true; cloud.timer = setTimeout(pushCloud, 1500 + Math.random() * 1500); }
+    else note("계정에 저장하지 못했습니다. 이 기기에는 저장됩니다.");
+  }
+  cloud.busy = false;
+}
+function startCloud() {
+  if (!window.claude || typeof window.claude.use !== "function") { note(NOTE_LOCAL); return; }   // 깃허브 등
+  note("계정 저장 연결 중…");
+  window.claude.use("db").then(db => {
+    if (!db) { note(NOTE_LOCAL); return; }
+    cloud.ref = db.doc("state/main");
+    const wait = setTimeout(() => { if (!cloud.ready) note("계정 저장을 아직 불러오지 못했습니다. 이 기기에는 저장됩니다."); }, 10000);
+    cloud.ref.onSnapshot(snap => {
+      const d = snap.exists ? snap.data() : null;
+      const ok = d && d.s && typeof d.at === "number";
+      if (snap.metadata.fromCache) {               // 확인 전 복사본: 보여 주기만, 저장은 안 함
+        if (!cloud.ready && ok) { applyState(d.s); update(); }
+        return;
+      }
+      if (snap.metadata.hasPendingWrites) return;  // 방금 내가 쓴 것
+      if (ok && d.at > cloud.at) {                 // 처음 읽기, 또는 다른 폰에서 바꾼 값
+        cloud.at = d.at;
+        applyState(d.s);                           // 지금 입력 중인 칸은 그대로 둠
+        cloud.last = JSON.stringify(Object.fromEntries(FIELDS.map(k => [k, d.s[k] == null ? "" : String(d.s[k])])));
+        update();                                  // 입력 중인 칸 때문에 다르면 그 값으로 다시 저장
+      }
+      if (!cloud.ready) {
+        cloud.ready = true; clearTimeout(wait);
+        if (!ok) cloud.last = JSON.stringify(readState());   // 처음엔 아무것도 쓰지 않음: 값을 바꾸면 저장
+        note(ok ? NOTE_SAVED : "계정 저장 켜짐 · 값을 바꾸면 저장됩니다.");
+      }
+    }, () => { clearTimeout(wait); cloud.ready = false; note("계정 저장이 끊겼습니다. 이 기기에는 저장됩니다."); });
+  }, () => note(NOTE_LOCAL));
+}
+
+/* ===== 시작 ===== */
+fillSelects();
+$("mStart").value = 3; $("mLen").value = 12; $("dStart").value = 15; $("dLen").value = 6;
+try { applyState(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) {}
+$("birth").addEventListener("change", () => { fillSelects(); update(); });
+for (const id of ["mWage", "dWage", "mStart", "mLen", "dStart", "dLen"]) { $(id).addEventListener("input", update); $(id).addEventListener("change", update); }
+document.querySelectorAll(".presets button").forEach(b => b.addEventListener("click", () => applyPreset(PRESETS[b.dataset.p])));
+window.addEventListener("resize", () => update());
+update();
+startCloud();
+window.__compute = compute; // 검산용
+</script>
+</body>
+</html>
