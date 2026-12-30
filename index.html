@@ -1741,7 +1741,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 16:22';
+var APP_TOUCHED = '12-31 08:03';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -2721,6 +2721,7 @@ function mortgagePrincipalIn(a, ym){
 /* 그 달에 「모은 돈」과 「갚은 빚」.
    모은 돈 = 적금·투자로 옮긴 것 (거기서 뺀 것은 도로 뺀다)
              − 그 달에 빚을 내서 들어온 돈
+             + 모으는 통장으로 바로 들어온 돈 − 거기서 바로 쓴 돈 (`spent`) (2026-12-30)
    갚은 빚 = 대출로 옮긴 것 + 주담대의 그 달 원금분
 
    🔑 빚에서 나온 돈을 빼는 이유 —
@@ -2733,7 +2734,9 @@ function mortgagePrincipalIn(a, ym){
    종류를 적금으로 바꾸면 결제수단 목록에서 사라져 버린다(파킹으로 결제도 한다). */
 function isSavingAsset(a){
   if(!a) return false;
-  return a.kind === 'savings' || a.kind === 'invest' || !!a.isSaving;
+  /* 「모으는 통장」 체크는 통장에서만 고를 수 있다. 종류를 카드 등으로 바꾸면 체크가 남는데 끌 칸이 안 보이므로,
+     통장일 때만 본다(2026-12-30). */
+  return a.kind === 'savings' || a.kind === 'invest' || (a.kind === 'bank' && !!a.isSaving);
 }
 /* 「충전해서 쓰는 지갑」인가 — 네이버페이·카카오페이처럼
    통장에서 **만원 단위로 미리 넣어 두고** 거기서 결제하는 것.
@@ -2744,9 +2747,13 @@ function isWalletAsset(a){
   return !!(a && a.kind === 'bank' && a.isWallet);
 }
 function monthMoves(ym){
-  var saved=0, repaid=0;
+  var saved=0, repaid=0, spent=0;
   liveTx().forEach(function(t){
-    if(t.type!=='transfer' || ymOf(t.date)!==ym || t.notSave) return;
+    if(ymOf(t.date)!==ym) return;
+    /* 보증금 같은 `other` 는 넣을 때도 「모은 돈」으로 안 세므로 쓸 때도 안 뺀다 */
+    if(isSavingSpend(t)){ if(isSavingAsset(assetById(t.payId))){ saved-=t.amount; spent+=t.amount; } return; }
+    if(isSavingIncome(t)){ if(isSavingAsset(assetById(t.toId))) saved+=t.amount; return; }
+    if(t.type!=='transfer' || t.notSave) return;
     var to=assetById(t.toId), fr=assetById(t.fromId);
     if(isSavingAsset(to)) saved+=t.amount;
     if(isSavingAsset(fr)) saved-=t.amount;
@@ -2756,7 +2763,7 @@ function monthMoves(ym){
   liveAssets().forEach(function(a){
     if(a.kind==='mortgage') repaid+=mortgagePrincipalIn(a, ym);
   });
-  return { saved:Math.round(saved), repaid:Math.round(repaid) };
+  return { saved:Math.round(saved), repaid:Math.round(repaid), spent:Math.round(spent) };
 }
 
 /* 「번 돈이 어디로 갔나」를 네 칸으로 가른다 — 수입 · 지출 · 저축 · 잔액 (2026-09-02).
@@ -2768,6 +2775,7 @@ function monthMoves(ym){
    🚨 `monthMoves().saved` 와 **뜻이 다르다. 섞지 말 것.**
      - `monthMoves().saved` = **진짜 모은 것**(적금·투자·모으는통장). 「모은 돈」 문구·살림 탭이 쓴다.
      - 여기 `saved`   = **현금성 통장 밖으로 나간 것 전부**(위 + `other`, 예: 전세보증금).
+     - 둘 다 모으는 통장에서 **바로 쓴 돈은 빼고, 바로 들어온 돈은 더한다**(2026-12-30, isSavingSpend·isSavingIncome).
    왜 넓히나 — 여러 달 검산에서 **한 달만 잔액이 크게 부풀었다.** 모으는 통장에서
    보증금(`other`)으로 큰돈을 옮긴 달인데, `other` 가 저축에 안 잡혀 음수가 된 탓이다.
    `other` 까지 넣으니 **검산한 달 전부 말이 된다.**
@@ -2784,6 +2792,21 @@ function transferTouchesSaving(fromId, toId){
   var to=assetById(toId), fr=assetById(fromId);
   return outOfCashAsset(to) || outOfCashAsset(fr) || !!(fr && KIND_DEBT[fr.kind]) || !!(to && KIND_DEBT[to.kind]);
 }
+/* 모으는 통장(파킹통장 등)에서 **바로 결제한 돈**인가 (2026-12-30).
+   예전에는 이런 돈을 지출로만 세고 저축에서는 안 뺐다. 그래서 저축은 옮긴 만큼 다 모은 것처럼,
+   잔액은 그만큼 모자란 것처럼 보였다. 사용자가 「저축에서 빼기」로 정함(2026-12-30 「추천대로」).
+   ➡️ 잔액(= 수입 − 지출 − 저축)이 **쓰는 통장이 실제로 늘거나 준 만큼**에 가까워진다.
+      「메우기」로 표시한 옮김은 여전히 안 센다(2026-09-16 결정). 결제통장이 모으는 통장인 카드로 쓴 것도 안 뺀다.
+   🚨 통계에서 뺀 분류(isExclTx)는 지출에도 안 들어가므로 여기서도 안 뺀다 — 빼면 잔액이 그만큼 부푼다. */
+function isSavingSpend(t){
+  return t.type==='expense' && !isExclTx(t) && outOfCashAsset(assetById(t.payId));
+}
+/* 모으는 통장으로 **바로 들어온 돈**인가(이자처럼 그 통장으로 받은 경우, 2026-12-30).
+   월급 통장으로 받아서 옮기면 옮긴 것이 저축으로 잡힌다. 바로 받은 것도 같은 돈이라 똑같이 세야 한다.
+   사용자: 「기존 월급계좌에서 파킹통장으로 들어가는것도 저축으로 잡히게하는게 맞는거같네」 — 두 길의 숫자가 같다. */
+function isSavingIncome(t){
+  return t.type==='income' && !isExclTx(t) && outOfCashAsset(assetById(t.toId));
+}
 /* 「저축」 칸을 눌렀을 때 보여줄 옮김인가.
    🚨 monthCash() 의 합계와 **같은 규칙**이어야 한다 — 다르면 눌러서 본 목록의 합이
       화면의 저축 금액과 안 맞아 「왜 다르지?」가 된다.
@@ -2793,23 +2816,29 @@ function isSavingMove(t){
   if(t.type!=='transfer' || t.notSave) return false;
   return transferTouchesSaving(t.fromId, t.toId);
 }
-/* 「저축」으로 거른 목록에 보여줄 것 — 평소엔 진짜 저축만, `listShowFill`을 켜면
+/* 「저축」으로 거른 목록에 보여줄 것 — 평소엔 진짜 저축과 모으는 통장에서 바로 쓰거나 받은 것만, `listShowFill`을 켜면
    메우기 이체도 (확인용으로) 같이. 합계 숫자 계산(monthCash)에는 영향 없다. */
 function matchesSavingFilter(t){
-  if(isSavingMove(t)) return true;
+  if(isSavingMove(t) || isSavingSpend(t) || isSavingIncome(t)) return true;
   return !!(listShowFill && t.type==='transfer' && t.notSave && transferTouchesSaving(t.fromId, t.toId));
+}
+/* 한 줄이 그달 「저축」을 얼마나 늘리나(줄이면 음수). 홈의 저축, 저축 달력, 저축 목록의 날짜별 합이
+   모두 이것을 더한 값이라 서로 어긋나지 않는다(2026-12-30). */
+function savingDelta(t){
+  if(isSavingSpend(t))  return -t.amount;
+  if(isSavingIncome(t)) return t.amount;
+  if(t.type!=='transfer' || t.notSave) return 0;
+  var d=0, to=assetById(t.toId), fr=assetById(t.fromId);
+  if(outOfCashAsset(to)) d+=t.amount;
+  if(outOfCashAsset(fr)) d-=t.amount;
+  /* 빚에서 빌려 넣은 것은 내가 모은 게 아니다(적금에 넣은 돈 중 빌린 몫처럼) */
+  if(fr && KIND_DEBT[fr.kind]) d-=t.amount;
+  if(to && KIND_DEBT[to.kind]) d+=t.amount;   // 빌려 온 돈을 더했으니 갚은 돈은 뺀다
+  return d;
 }
 function monthCash(ym){
   var s=monthSum(ym), saved=0;
-  liveTx().forEach(function(t){
-    if(t.type!=='transfer' || ymOf(t.date)!==ym || t.notSave) return;
-    var to=assetById(t.toId), fr=assetById(t.fromId);
-    if(outOfCashAsset(to)) saved+=t.amount;
-    if(outOfCashAsset(fr)) saved-=t.amount;
-    /* 빚에서 빌려 넣은 것은 내가 모은 게 아니다(적금에 넣은 돈 중 빌린 몫처럼) */
-    if(fr && KIND_DEBT[fr.kind]) saved-=t.amount;
-    if(to && KIND_DEBT[to.kind]) saved+=t.amount;   // 빌려 온 돈을 더했으니 갚은 돈은 뺀다
-  });
+  liveTx().forEach(function(t){ if(ymOf(t.date)===ym) saved+=savingDelta(t); });
   saved=Math.round(saved);
   return { in:s.in, out:s.out, saved:saved, left:s.in-s.out-saved };
 }
@@ -3375,20 +3404,24 @@ function renderHome(){
   $('#h-net').style.color=mc.left>=0?'var(--txt)':'var(--minus)';
 
   /* 현금흐름을 끝맺는 줄 — 「남은 돈이 어디로 갔나」.
-     저축은 옮김이라 수입에도 지출에도 안 잡힌다. 그래서 여기서 따로 말해준다. */
+     저축으로 옮긴 것은 수입에도 지출에도 안 잡힌다. 그래서 여기서 따로 말해준다. */
   var mv=monthMoves(ym), sv=$('#h-saved');
+  /* 저축이 옮긴 돈보다 적은 까닭. 안 보이면 「왜 숫자가 줄었지」가 된다(2026-12-30). */
+  var svSpent = mv.spent>0 ? '<br>모으는 통장에서 바로 쓴 <b>'+wonx(mv.spent)+'</b>은 뺐습니다.' : '';
   if(mv.saved>0){
     var rate = s.in>0 ? Math.round(mv.saved/s.in*100) : 0;
     /* 번 돈으로 모자란 달에는 「남은 돈 가운데」가 사실이 아니다(2026-12-30). 위의 「잔액」과 같은 숫자로 말한다. */
     sv.innerHTML=((mc.left<0 || s.net<mv.saved) ? '' : '남은 돈 가운데 ')+'<b>'+wonx(mv.saved)+'</b>을 모았습니다.'
-               + (s.in>0 ? '<br>번 돈의 <b>'+rate+'%</b>쯤입니다.' : '')
+               + (s.in>0 ? (rate ? '<br>번 돈의 <b>'+rate+'%</b>쯤입니다.' : '<br>번 돈의 <b>1%</b>가 안 됩니다.') : '')
+               + svSpent
                + (mc.left<0 ? '<br>'+(mc.saved>mv.saved ? '쓴 돈과 보증금·빚으로 옮긴 돈까지' : '쓴 돈까지')+' 더하면<br>번 돈보다 <b>'+wonx(-mc.left)+'</b> 더 나갔습니다.' : '');
   }else if(mv.saved<0){
     /* 적금을 빼서 보증금·빚으로 옮긴 달은 위의 「저축」이 이 글과 달라 보인다. 까닭을 같이 적는다(2026-12-30). */
-    sv.innerHTML='적금·투자에서 <b>'+wonx(-mv.saved)+'</b>을 뺐습니다.'
+    sv.innerHTML=(mv.spent>0 ? '모아 둔 돈이 <b>'+wonx(-mv.saved)+'</b> 줄었습니다.<br>모으는 통장에서 바로 쓴 돈이 <b>'+wonx(mv.spent)+'</b>입니다.'
+                             : '적금·투자에서 <b>'+wonx(-mv.saved)+'</b>을 뺐습니다.')
                + (mc.saved>mv.saved ? '<br>위의 「저축」에는 보증금·빚으로 옮긴 돈<br><b>'+wonx(mc.saved-mv.saved)+'</b>이 들어 있습니다.' : '');
   }else{
-    sv.innerHTML='';
+    sv.innerHTML = mv.spent>0 ? '모아 둔 돈은 늘지도 줄지도 않았습니다.'+svSpent : '';
   }
   sv.style.display = sv.innerHTML ? '' : 'none';
 
@@ -4346,9 +4379,10 @@ function monthDayTotals(ym){
     if(listFilter==='saving'){
       if(!matchesSavingFilter(t)) return;
       if(listWho!=='all' && String(t.who)!==listWho) return;
-      /* 적금으로 「들어간」 것은 통장에서 나간 돈이라 빨강 쪽에 넣는다 */
-      var ds=out[t.date] || (out[t.date]={in:0,out:0});
-      if(outOfCashAsset(assetById(t.toId))) ds.out+=t.amount; else ds.in+=t.amount;
+      /* 저축이 늘면 +, 줄면 − (2026-12-30). 예전에는 적금으로 들어간 것을 「통장에서 나간 돈」이라 − 로 적었는데,
+         그러면 바로 아래 목록의 날짜별 합과 부호가 거꾸로다. 합계에 안 잡히는 줄(메우기 등)은 여기서도 0이다. */
+      var ds=out[t.date] || (out[t.date]={in:0,out:0}), sd=savingDelta(t);
+      if(sd>0) ds.in+=sd; else ds.out-=sd;
       return;
     }
     if(listFilter!=='all' && t.type!==listFilter) return;
@@ -4503,7 +4537,8 @@ function renderList(){
   var onlyOut = (listFilter==='expense');
   var onlySave= (listFilter==='saving');
   /* 저축은 「옮김」이라 수입에도 지출에도 안 잡힌다 — 0원 두 칸을 띄우면 거짓말이 된다.
-     그래서 그때는 칸 하나에 **홈의 저축과 같은 값**을 보여준다(2026-09-02). */
+     그래서 그때는 칸 하나에 **홈의 저축과 같은 값**을 보여준다(2026-09-02).
+     모으는 통장에서 바로 쓴 지출은 저축에서 빼고 바로 들어온 수입은 더하므로 이 목록에도 나온다(2026-12-30). */
   if(onlySave){
     $('#l-in-row').style.display='none';
     $('#l-out-row').style.display='';
@@ -4572,7 +4607,8 @@ function renderList(){
       var dsum=0;
       rows.forEach(function(x){
         if(x.date!==curDay) return;
-        if(x.type==='income') dsum+=x.amount;
+        if(onlySave) dsum+=savingDelta(x);   /* 저축으로 볼 때는 그날 저축이 는 만큼 — 한 달을 다 더하면 맨 위 숫자다 */
+        else if(x.type==='income') dsum+=x.amount;
         else if(x.type==='expense') dsum-=x.amount;
       });
       var h=el('div','dayhead');
@@ -5400,6 +5436,10 @@ function drawSheet(){
         draft.notSave
           ? '이미 딴 데서 쓴 돈을<br>이 계좌로 <b>되돌려 채우는 것</b>입니다.<br>'
             + '홈의 「저축」에는 안 잡힙니다.'
+            /* 모으는 통장에서 바로 쓴 돈은 저축에서 이미 뺐으므로, 도로 채운 것은 저축으로 세야 맞는다(2026-12-30).
+               카드로 쓴 것은 안 뺐으므로 「메우기」가 맞다. 적금·투자에서는 바로 결제할 수 없어 안 보인다. */
+            + ((assetById(draft.toId)||{}).kind==='bank' && isSavingAsset(assetById(draft.toId))
+               ? '<br>이 통장에서 <b>바로 쓴 돈</b>을 채우는 것이면<br>「저축」을 고르세요. (카드로 쓴 것은 메우기)' : '')
           : '진짜로 모으거나<br>정해 둔 곳으로 옮기는 것입니다.<br>'
             + '홈의 「저축」에 그대로 잡힙니다.'));
       b.appendChild(el('div','fld'));
@@ -5931,7 +5971,7 @@ function renderAsset(){
   $('#a-grew').textContent=shortWon(mv2.saved+mv2.repaid);
   var mnote=$('#a-move-note');
   var hasMort=liveAssets().some(function(a){ return a.kind==='mortgage'; });
-  mnote.innerHTML='<b>모은 돈</b>은 적금·투자로 옮긴 것,<br>'
+  mnote.innerHTML='<b>모은 돈</b>은 적금·투자·모으는 통장에<br>들어간 돈에서 바로 쓴 돈을 뺀 것,<br>'
                 + '<b>갚은 빚</b>은 대출로 옮긴 것입니다.<br>'
                 + '둘 다 쓴 돈이 아니라<br><b>우리 몫이 늘어난 것</b>입니다.'
                 + (hasMort ? '<br><br>주담대는 따로 안 적어도<br>매달 갚은 원금이 여기 들어갑니다.' : '');
@@ -6646,7 +6686,7 @@ function drawAsset(){
     b.appendChild(sseg);
     b.appendChild(el('div','tiny muted',
       (adraft.isSaving
-        ? '이 통장으로 옮긴 돈을<br><b>「모은 돈」에 넣어 셉니다.</b><br>'
+        ? '이 통장으로 옮기거나 바로 받은 돈을<br><b>「모은 돈」에 넣어 셉니다.</b><br>이 통장에서 바로 쓴 돈은 뺍니다.<br>'
         : '이 통장으로 옮긴 돈은<br>「모은 돈」에 안 들어갑니다.<br>')
     + '파킹통장처럼<br>쓰려고 둔 게 아니라<br>모으려고 둔 통장에 켜세요.<br>'
     + '결제수단 목록에는 그대로 남습니다.'));
