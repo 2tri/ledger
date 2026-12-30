@@ -1094,10 +1094,11 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
       <button class="btn" id="s-import">백업 파일로 되돌리기</button>
       <input type="file" id="s-file" accept=".json,application/json" style="display:none">
       <div class="tiny muted" style="line-height:1.6">
-        내역·자산·설정까지 전부 담깁니다.<br>
-        폰을 바꿀 때 이걸 쓰세요.<br>
-        엑셀 파일과 달리<br>
-        <b>대출 정보도 함께</b> 들어갑니다.
+        내역·자산·설정·<b>메모 글</b>까지 담깁니다.<br>
+        메모의 사진·녹음은 창고에 있는 것을 씁니다.<br>
+        두 폰 맞추기를 쓰고 있다면<br>
+        새 폰에서는 열쇠만 넣으면 됩니다.<br>
+        백업 파일은 <b>과거로 되돌릴 때</b> 씁니다.
       </div>
     </div>
 
@@ -1152,6 +1153,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
         <div class="tiny" id="sy-state" style="line-height:1.7"></div>
         <button class="btn" id="sy-now" style="margin-top:9px">지금 맞추기</button>
         <button class="btn ghost" id="sy-disconnect" style="margin-top:7px">연결 끄기</button>
+        <button class="btn dan" id="sy-fix" style="margin-top:7px;display:none">이 폰 내용으로 창고를 새로 쓰기</button>
         <div class="tiny muted" style="line-height:1.6;margin-top:9px">
           적으면 저절로 올라갑니다.<br>
           열면 저절로 받아옵니다.<br>
@@ -1171,7 +1173,12 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
 
     <div class="card">
       <h2>정리</h2>
-      <button class="btn dan" id="s-wipe">모든 데이터 지우기</button>
+      <button class="btn dan" id="s-wipe">이 폰에서 지우기</button>
+      <div class="tiny muted" style="line-height:1.6">
+        이 폰에 있는 가계부·메모·사진·열쇠를 지웁니다.<br>
+        창고와 상대 폰은 그대로입니다.<br>
+        폰을 바꾸거나 넘길 때 씁니다.
+      </div>
     </div>
 
     <div class="tiny muted" style="text-align:center;padding:6px 0 4px 0" id="s-ver"></div>
@@ -1661,19 +1668,31 @@ function migrate(){
   delete DB.pays;
   DB.ver=2;
 }
+// 저장된 값을 읽지 못하면 버리지 않고 다른 이름으로 남긴 뒤, 앱을 다 띄우고 나서 알린다
+var loadBroken = [];
+function keepBroken(key, raw, what){
+  if(raw == null) return;
+  var kept = false;
+  try{ localStorage.setItem(key + '_broken', raw); kept = true; }catch(e){}
+  loadBroken.push({ what:what, kept:kept });
+}
 function load(){
+  var raw = null;
   try{
-    var raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     DB = raw ? JSON.parse(raw) : blankDB();
-  }catch(e){ DB = blankDB(); }
+    if(!DB || typeof DB !== 'object' || Array.isArray(DB)) throw new Error('모양');
+  }catch(e){ keepBroken(KEY, raw, '가계부'); DB = blankDB(); }
   normalize();
   resnapSettings();
 }
+var wiping = false;   // 「이 폰에서 지우기」가 도는 중에는 다시 저장하지 않는다
 /* 저장에 성공했는지 돌려준다.
    예전에는 실패해도 토스트만 띄웠는데, 부르는 쪽에서 곧바로
    「저장했습니다」 토스트로 덮어써서 **유실을 모른 채 계속 적게** 됐다.
    그래서 실패는 알림창으로 막는다. */
 function save(){
+  if(wiping) return false;
   stampSettings();
   try{ localStorage.setItem(KEY, JSON.stringify(DB));
         syncOnSave(); return true; }
@@ -1715,11 +1734,12 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 08:41';
+var APP_TOUCHED = '12-30 09:31';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
 var OLD_APP_MSG = '이 폰의 앱이 옛 판입니다.\n앱을 완전히 닫았다 다시 열어 주세요.';
+var BROKEN_STORE_MSG = '창고 내용이 깨져 있습니다.\n설정 → 두 폰 맞추기에서\n「이 폰 내용으로 창고를 새로 쓰기」를\n눌러 주세요.';
 var SYNC_LISTS = ['tx','assets','rules','events'];
 var SYNC_SETS  = ['cats','targets','people','budget','goal'];
 
@@ -1924,6 +1944,7 @@ function syncLoadCfg(){
   }catch(e){}
 }
 function syncSaveCfg(){
+  if(wiping) return;   // 「이 폰에서 지우기」 도중에 끝난 맞추기가 열쇠를 다시 적지 못하게
   try{ localStorage.setItem(SKEY, JSON.stringify(syncCfg)); }catch(e){}
 }
 function syncReady(){ return !!(syncCfg.token && syncCfg.owner && syncCfg.repo); }
@@ -2015,7 +2036,7 @@ function syncPull(){
       var j;
       if(txt === null) return { err:'창고 내용을 읽지 못했습니다.\n조금 뒤에 다시 맞춰집니다.' };
       try{ j = JSON.parse(txt); }
-      catch(e){ return { err:'창고 내용이 깨져 있습니다.\n백업 파일로 되살려야 합니다.' }; }
+      catch(e){ return { err: BROKEN_STORE_MSG }; }
       return { data:j, sha:r.body.sha };
     });
   });
@@ -2092,23 +2113,15 @@ function syncNow(quiet){
   });
 }
 
-/* 연달아 적을 때 그때그때 올리지 않고 **몇 초 몰아서** 한 번에 올린다. */
-/* 창고를 지금 내용으로 **덮는다.** 합치지 않는다.
-   「백업 파일로 되돌리기」 전용이다.
-
-   왜 필요한가: 보통 맞추기는 「받아와서 합치고 올리기」인데,
-   되돌린 직후에도 그 「합치기」가 먼저 돌아서
-   창고에 있던 옛 분류 묶음이 방금 되돌린 것을 그 자리에서 덮어버린다.
-   묶음 시각을 아무리 새로 찍어도, 창고 쪽 시각이 더 크면 진다.
-   되돌리기는 「이 파일이 이제 진짜다」라는 뜻이므로 합치지 않고 덮는 것이 맞다.
-   (2026-08-24 · 되돌려도 자꾸 📦 로 돌아가던 원인) */
-function syncOverwrite(){
-  if(!syncReady()) return Promise.resolve({ off:true });
-  if(syncBusy) return Promise.resolve({ skip:true });
+// 창고의 가계부 파일이 깨져서 읽을 수 없을 때만 쓴다: 합치지 않고 이 폰 내용으로 새로 쓴다
+function syncRewriteStore(){
+  if(!syncReady()) return Promise.resolve({ err:'연결이 꺼져 있습니다.' });
+  if(syncBusy) return Promise.resolve({ err:'맞추는 중입니다.\n잠시 뒤에 다시 눌러 주세요.' });
   syncBusy = true;
-  return syncPull().then(function(p){
-    if(p.err){ return { err:p.err }; }
-    return syncPush(p.sha).then(function(w){
+  var path = '/repos/'+syncCfg.owner+'/'+syncCfg.repo+'/contents/'+SYNC_FILE;
+  return ghApi(path).then(function(r){
+    if(r.status !== 404 && !r.ok) return { err: syncErrMsg(r) };
+    return syncPush(r.ok && r.body ? r.body.sha : '').then(function(w){
       if(!w.ok) return { err: syncErrMsg(w) };
       syncCfg.last = Date.now(); syncCfg.err = '';
       syncShape = JSON.stringify(syncPayload());
@@ -2119,11 +2132,19 @@ function syncOverwrite(){
     return { err:'인터넷에 닿지 못했습니다.' };
   }).then(function(r){
     syncBusy = false;
-    if(r.err){ syncCfg.err = r.err; syncSaveCfg(); }
     if(typeof drawSyncCard === 'function') drawSyncCard();
     return r;
   });
 }
+// 돌고 있는 맞추기가 끝날 때까지 기다린다
+function syncIdle(){
+  clearTimeout(syncT); syncT = null;
+  return new Promise(function(res){
+    var n = 0;
+    (function tick(){ if(!syncBusy || n++ > 150) res(); else setTimeout(tick, 100); })();
+  });
+}
+/* 연달아 적을 때 그때그때 올리지 않고 **몇 초 몰아서** 한 번에 올린다. */
 function syncSchedule(ms){
   if(!syncReady()) return;
   clearTimeout(syncT);
@@ -2999,10 +3020,11 @@ function ruleTxIndex(){
   return { byId:byId, hand:hand };
 }
 // opt.now    : 만든 줄에 지금 시각을 찍는다(사용자가 고른 「다시 만들기」)
-// opt.revive : 「다시 만들기」가 지웠던 줄(autoDel)을 되살린다
+// opt.stamp  : 만든 줄에 찍을 시각을 정해 준다(백업 파일로 되돌리기)
+// opt.revive : 「다시 만들기」나 되돌리기가 지웠던 줄(autoDel)을 되살린다
 function runRules(onlyId, opt){
   opt = opt || {};
-  var made=0, stamp = opt.now ? Date.now() : 1, ix=ruleTxIndex();
+  var made=0, stamp = opt.stamp || (opt.now ? Date.now() : 1), ix=ruleTxIndex();
   liveRules().forEach(function(r){
     if(onlyId && r.id!==onlyId) return;
     var due=ruleDueMonths(r);
@@ -7063,10 +7085,7 @@ function removeFromList(which, name){
   if(visibleList(list).length<=1){
     toast(isCat?'분류는 하나 이상 남겨두세요':'대상은 하나 이상 남겨두세요'); return;
   }
-  var used=0;
-  liveTx().forEach(function(t){
-    if(isCat ? (t.cat===name) : ((t.target||DEF_TARGET)===name)) used++;
-  });
+  var used=countUsing(which, name);   // 분류는 지출 내역만 센다(이름이 같은 수입 분류는 빼고)
   var msg = used
     ? ('「'+name+'」(으)로 적어둔 내역이 '+used+'건 있습니다.\n\n'
       + '목록에서만 빼고 그 내역은 그대로 둘까요?')
@@ -8485,46 +8504,214 @@ $('#vs-del').onclick = function(){
   renderCal();
 };
 
-/* 통째로 백업 */
+// ── 통째로 백업 · 되돌리기 ──
+// 백업 파일: { kind, fv, at, day, db:가계부, memo:메모 }. 열쇠는 넣지 않는다.
+// 옛 모양(가계부만, 맨 위에 tx 가 있는 파일)도 읽는다.
+var BACKUP_KIND = 'ourledger-backup';
+var EXPORT_KEY = 'ourledger_last_export';
+var lastExportAt = 0;
+// 백업 파일을 마지막으로 만든 때. 파일을 저장하다 앱이 새로 열려도 잊지 않게 폰에도 적어 둔다.
+function exportedAt(){
+  var at = 0;
+  try{ at = +localStorage.getItem(EXPORT_KEY) || 0; }catch(e){}
+  return Math.max(lastExportAt, at);
+}
+function backupText(){
+  mmFlush();
+  return JSON.stringify({ kind:BACKUP_KIND, fv:2, at:Date.now(), day:todayStr(), db:DB, memo:MM }, null, 1);
+}
+function backupParse(text){
+  var d = JSON.parse(text);
+  if(d && d.kind === BACKUP_KIND && d.db && Array.isArray(d.db.tx))
+    return { db:d.db, memo:(d.memo && typeof d.memo === 'object' && !Array.isArray(d.memo)) ? d.memo : null, at:+d.at || 0 };
+  if(d && Array.isArray(d.tx)) return { db:d, memo:null, at:0 };
+  throw new Error('형식');
+}
+function backupInfo(b){
+  var n = b.db.tx.filter(function(t){ return t && !t.deleted; }).length, s;
+  if(b.at){
+    var d = new Date(b.at);
+    s = d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 '+pad2(d.getHours())+':'+pad2(d.getMinutes())+'에 만든 파일';
+  }else s = '옛 모양 파일 (만든 날 모름)';
+  s += '\n내역 '+n+'건';
+  if(b.memo) s += ' · 메모 '+(b.memo.notes || []).filter(function(x){ return x && !x.deleted; }).length+'개';
+  return s;
+}
+// 파일의 가계부를 지금 판의 모양으로 다듬는다(옛 판 데이터 옮기기 포함)
+function backupShape(db){
+  var keep = DB, out;
+  DB = db;
+  try{ normalize(); }finally{ out = DB; DB = keep; }
+  return out;
+}
+function restoreFromText(text){
+  var b;
+  try{ b = backupParse(text); b.db = backupShape(b.db); }
+  catch(e){ alert('가계부 백업 파일이 아닌 것 같습니다.'); return Promise.resolve({ err:'형식' }); }
+  var has = liveTx().length || liveAssets().length || mmHasRows();
+  if(has && Date.now() - exportedAt() > 10*60*1000){
+    alert('되돌리기 전에 지금 상태를 먼저 남겨 주세요.\n\n'
+        + '「전체 백업 파일 만들기」를 누른 뒤\n'
+        + '다시 「백업 파일로 되돌리기」를 눌러 주세요.');
+    return Promise.resolve({ stop:'backup' });
+  }
+  var on = syncReady();
+  if(!confirm((on ? '두 폰 모두 이 파일 내용으로 되돌립니다.' : '이 폰의 내용을 이 파일 내용으로 바꿉니다.') + '\n\n'
+      + backupInfo(b) + '\n지금 이 폰: 내역 '+liveTx().length+'건\n\n'
+      + (on ? '이 파일을 만든 뒤에 적거나 고친 것은\n두 폰에서 사라집니다.\n' : '')
+      + (has ? '지금 상태는 조금 전 만든 백업 파일에 있습니다.\n' : '')
+      + '\n계속할까요?')) return Promise.resolve({ stop:'cancel' });
+  var withMemo = false;
+  if(b.memo){
+    withMemo = confirm('메모도 같이 되돌릴까요?\n\n'
+      + '[확인] 메모도 이 파일 내용으로\n'
+      + '[취소] 가계부만 (메모는 지금 그대로)\n\n'
+      + '완전히 지운 메모의 사진·녹음은\n되살아나지 않습니다.');
+  }
+  return on ? restoreSynced(b, withMemo) : Promise.resolve(restoreLocal(b, withMemo));
+}
+// 연결이 꺼진 폰: 파일 내용으로 통째로 바꾼다.
+// 줄과 설정 묶음의 고친 시각은 파일에 적힌 그대로 둔다
+// (나중에 연결했을 때 옛 백업이 창고의 최신 내용을 덮지 않게).
+function restoreLocal(b, withMemo){
+  DB = b.db;
+  if(!DB.meta) DB.meta = {};
+  resnapSettings();
+  if(!save()) return { err:'저장' };
+  applyTheme(); runRules();
+  if(withMemo){
+    if(mmOpen) mmCloseNote();
+    MM = b.memo; mmNorm(); mmStore();
+  }
+  go('home');
+  toast('되돌렸습니다');
+  return { ok:true };
+}
+// 연결이 켜진 폰: 두 폰이 모두 파일 내용이 되게 한다.
+//  ① 창고를 받아 평소처럼 합친다(못 받으면 멈춘다)
+//  ② 도장 시각 T = 지금, 또는 가진 줄의 가장 늦은 시각 + 1 (상대 폰 시계가 빨라도 이기게)
+//  ③ 파일에 있는 줄은 파일 내용 + T, 파일에 없는 줄은 지움 표시 + T (목록에서 빼지 않는다)
+//  ④ 설정 묶음도 파일 것 + T
+//  ⑤ 평소의 syncNow 로 올린다. 상대 폰은 평소대로 맞추기만 해도 같은 내용이 된다.
+function restoreSynced(b, withMemo){
+  toast('창고를 받는 중…');
+  return syncIdle().then(function(){ return syncNow(true); }).then(function(r){
+    if(r && r.skip) return syncIdle().then(function(){ return syncNow(true); });
+    return r;
+  }).then(function(r){
+    if(!r || r.err || r.skip){
+      alert('창고를 받지 못해 되돌리지 않았습니다.\n\n'
+          + ((r && r.err) || '맞추는 중이었습니다.') + '\n\n인터넷이 될 때 다시 해 주세요.');
+      return { err:(r && r.err) || 'busy' };
+    }
+    var T = restoreStamp(withMemo);
+    restoreLists(b.db, T);
+    if(!save()) return { err:'저장' };
+    // 파일을 만든 뒤의 달에 생겼어야 할 자동 내역은 되돌린 반복으로 다시 만든다
+    runRules(null, { stamp:T+1, revive:true });
+    if(withMemo) restoreMemo(b.memo, T);
+    go('home');
+    toast('되돌렸습니다 · 창고에 올리는 중…');
+    return syncIdle().then(function(){ return syncNow(true); }).then(function(w){
+      if(withMemo) mmSyncNow();
+      if(w && w.err) alert('되돌렸지만 창고에 올리지 못했습니다.\n\n' + w.err
+        + '\n\n인터넷이 되면 저절로 올라갑니다.');
+      else toast('두 폰 맞추기까지 끝났습니다');
+      go('home');
+      return { ok:true, T:T, upErr:(w && w.err) || '' };
+    });
+  });
+}
+function restoreStamp(memoToo){
+  var T = Date.now();
+  SYNC_LISTS.forEach(function(k){
+    (DB[k] || []).forEach(function(x){ if(x && +x.updated >= T) T = +x.updated + 1; });
+  });
+  SYNC_SETS.forEach(function(k){ if(+(DB.meta || {})[k] >= T) T = +DB.meta[k] + 1; });
+  if(memoToo) Object.keys(MM).forEach(function(k){
+    if(Array.isArray(MM[k])) MM[k].forEach(function(x){
+      if(!x) return;
+      if(+x.updated >= T) T = +x.updated + 1;
+      if(+x.posAt >= T) T = +x.posAt + 1;
+    });
+  });
+  return T;
+}
+function restoreLists(src, T){
+  SYNC_LISTS.forEach(function(k){
+    var want = {}, seen = {};
+    (src[k] || []).forEach(function(x){ if(x && x.id) want[x.id] = x; });
+    DB[k] = (DB[k] || []).filter(function(x){
+      if(!x || !x.id) return false;
+      if(seen[x.id]) return false;                 // 같은 고유번호가 겹쳐 있던 줄은 하나만 남긴다
+      seen[x.id] = 1;
+      if(want[x.id]){ txSet(x, JSON.parse(JSON.stringify(want[x.id]))); x.updated = T; return true; }
+      // 파일에 없는 줄 = 파일을 만든 뒤에 생긴 줄
+      x.deleted = true; x.updated = T;
+      if(k === 'tx' && x.ruleId && String(x.id).indexOf('R'+x.ruleId+'_') === 0) x.autoDel = true;
+      return true;
+    });
+    Object.keys(want).forEach(function(id){
+      if(seen[id]) return;
+      var n = JSON.parse(JSON.stringify(want[id])); n.updated = T; DB[k].push(n);
+    });
+  });
+  if(!DB.meta) DB.meta = {};
+  SYNC_SETS.forEach(function(k){
+    if(k === 'budget'){ if(src.budget) DB.budget = src.budget; DB.catBudget = src.catBudget || {}; }
+    else if(src[k] != null) DB[k] = src[k];
+    DB.meta[k] = T;
+  });
+  normalize();
+  resnapSettings();
+}
+// 메모도 같은 방법으로. 순서 시각(posAt)도 T 로 찍는다.
+// 파일을 만든 뒤에 새로 생긴 메모는 메모 줄만 지움 표시를 해서 「지운 메모」에서 되살릴 수 있게 둔다.
+function restoreMemo(src, T){
+  if(mmOpen) mmCloseNote();
+  mmFlush();
+  var inFile = {}, blockNote = {};
+  (src.notes || []).forEach(function(n){ if(n && n.id) inFile[n.id] = 1; });
+  (MM.blocks || []).forEach(function(x){ if(x && x.id) blockNote[x.id] = x.noteId; });
+  Object.keys(src).forEach(function(k){ if(Array.isArray(src[k]) && !Array.isArray(MM[k])) MM[k] = []; });
+  Object.keys(MM).forEach(function(k){
+    if(!Array.isArray(MM[k])) return;
+    var want = {}, seen = {};
+    (Array.isArray(src[k]) ? src[k] : []).forEach(function(x){ if(x && x.id) want[x.id] = x; });
+    MM[k].forEach(function(x){
+      if(!x || !x.id) return;
+      if(want[x.id]){ seen[x.id] = 1; txSet(x, JSON.parse(JSON.stringify(want[x.id]))); }
+      else{
+        if(x.purged) return;
+        var noteId = (k === 'notes') ? x.id : (k === 'items') ? blockNote[x.blockId] : x.noteId;
+        if(k !== 'notes' && !inFile[noteId]) return;   // 새 메모에 딸린 줄은 그대로 둔다
+        x.deleted = true;
+      }
+      x.updated = T;
+      if('pos' in x) x.posAt = T;
+    });
+    Object.keys(want).forEach(function(id){
+      if(seen[id]) return;
+      var n = JSON.parse(JSON.stringify(want[id])); n.updated = T;
+      if('pos' in n) n.posAt = T;
+      MM[k].push(n);
+    });
+  });
+  mmNorm(); mmStore();
+  mmShape = null;
+  if(curPage === 'memo') mmDrawList();
+}
 $('#s-export').onclick=function(){
-  downloadFile('가계부백업_'+todayStr().replace(/-/g,'')+'.json', JSON.stringify(DB,null,1), 'application/json', false);
+  downloadFile('가계부백업_'+todayStr().replace(/-/g,'')+'.json', backupText(), 'application/json', false);
+  lastExportAt = Date.now();
+  try{ localStorage.setItem(EXPORT_KEY, String(lastExportAt)); }catch(e){}
   toast('백업 파일을 내려받았습니다');
 };
 $('#s-import').onclick=function(){ $('#s-file').click(); };
 $('#s-file').onchange=function(){
   var f=this.files[0]; this.value=''; if(!f) return;
   var rd=new FileReader();
-  rd.onload=function(){
-    try{
-      var d=JSON.parse(rd.result);
-      if(!d.tx) throw new Error('형식');
-      if(!confirm('지금 데이터를 이 파일 내용으로 덮어씁니다. 계속할까요?')) return;
-      DB=d; normalize();
-      /* 되돌리기는 「이 파일이 이제 진짜다」라는 뜻이다.
-         분류·대상·이름·예산·목표는 낱개가 아니라 **묶음 시각**으로 맞춰지는데,
-         그 시각을 지금으로 찍지 않으면 창고에 있던 옛 묶음이 더 최신으로 보여
-         **방금 되돌린 분류가 도로 덮인다.**
-         (2026-08-24 실제로 겪음 — 거래는 새 분류를 가리키는데 목록엔 그 분류가 없어
-          내역이 죄다 📦 로 보였다) */
-      if(!DB.meta) DB.meta={};
-      var _now=Date.now();
-      SYNC_SETS.forEach(function(k){ DB.meta[k]=_now; });
-      resnapSettings(); save(); applyTheme(); runRules();
-      go('home');
-      /* 되돌리기는 창고를 **덮는다.** 합치면 창고의 옛 묶음이 도로 이긴다. */
-      if(syncReady()){
-        toast('가져왔습니다 · 창고에 올리는 중…');
-        syncOverwrite().then(function(r){
-          if(r && r.err) alert('창고에 올리지 못했습니다.\n\n' + r.err
-            + '\n\n인터넷을 확인하고 설정에서 「지금 맞추기」를 눌러주세요.');
-          else toast('창고까지 맞췄습니다');
-          go('home');
-        });
-      }else{
-        toast('가져왔습니다');
-      }
-    }catch(e){ alert('가계부 백업 파일이 아닌 것 같습니다.'); }
-  };
+  rd.onload=function(){ restoreFromText(String(rd.result)); };
   rd.readAsText(f);
 };
 /* 마지막으로 주고받은 시점을 짧게. 「방금」 「3분 전」 처럼. */
@@ -8569,6 +8756,8 @@ function drawSync(){
         + '<b style="color:' + (st.bad ? 'var(--minus)' : 'inherit') + '">' + st.txt + '</b>';
   if(st.bad && st.err) h += '<br><span class="muted">' + String(st.err).replace(/\n/g,'<br>') + '</span>';
   $('#sy-state').innerHTML = h;
+  var fx = $('#sy-fix');
+  if(fx) fx.style.display = (syncCfg.err === BROKEN_STORE_MSG) ? '' : 'none';
 }
 /* 예전 이름으로 부르는 곳이 있어도 같이 동작하게 둔다. */
 function drawSyncCard(){
@@ -8739,6 +8928,18 @@ $('#sy-now').onclick = function(){
   var btn = this; btn.disabled = true; btn.textContent = '맞추는 중…';
   syncNow(false).then(function(){ btn.disabled = false; btn.textContent = '지금 맞추기'; drawSyncCard(); });
 };
+$('#sy-fix').onclick = function(){
+  if(!confirm('창고의 가계부 파일이 깨져 있어 읽을 수 없습니다.\n\n'
+            + '이 폰의 내용으로 창고를 새로 씁니다.\n'
+            + '상대 폰은 다음에 맞출 때\n이 내용과 합쳐집니다.\n\n계속할까요?')) return;
+  var btn = this; btn.disabled = true;
+  syncRewriteStore().then(function(r){
+    btn.disabled = false;
+    if(r && r.err) alert('창고를 새로 쓰지 못했습니다.\n\n' + r.err);
+    else toast('창고를 새로 썼습니다');
+    drawSyncCard();
+  });
+};
 $('#sy-disconnect').onclick = function(){
   if(!confirm('연결을 끊을까요?\n\n적어둔 내역은 그대로 남습니다.\n창고의 내용도 지워지지 않습니다.')) return;
   syncCfg = { token:'', owner:'', repo:'', last:0, err:'' };
@@ -8746,18 +8947,61 @@ $('#sy-disconnect').onclick = function(){
 };
 $('#ps-cancel').onclick=closePay;
 $('#ts-cancel').onclick=closeTargetPick;
+// 이 폰에서 지우기: 열쇠 → 이름이 ourledger 로 시작하는 저장 값 전부 → 메모 사진·녹음 보관소 → 새로 열기.
+// 창고와 상대 폰에는 아무것도 보내지 않는다.
 $('#s-wipe').onclick=function(){
-  if(!confirm('적어둔 내역과 자산이 전부 사라집니다. 정말 지울까요?')) return;
+  var on = syncReady();
+  var pend = on && !!(syncCfg.err || syncT || syncBusy || mmErr || mmT || mmBusy || mmSaveT);
+  if(!confirm(on
+      ? ('이 폰에 있는 가계부·메모·사진·열쇠를 지웁니다.\n\n'
+         + '창고와 상대 폰은 그대로입니다.\n열쇠를 다시 넣으면 전부 돌아옵니다.'
+         + (pend ? '\n\n⚠️ 아직 창고에 올라가지 않은 것이\n있을 수 있습니다.\n취소하고 홈 맨 위가 「동기화 완료」가\n된 뒤에 지우세요.' : '')
+         + '\n\n지울까요?')
+      : ('이 폰에 있는 가계부·메모·사진을 전부 지웁니다.\n\n'
+         + '⚠️ 두 폰 맞추기가 꺼져 있어\n지우면 어디에도 남지 않습니다.\n'
+         + '필요하면 취소하고\n백업 파일을 먼저 만드세요.\n\n지울까요?'))) return;
   if(!confirm('되돌릴 수 없습니다. 한 번 더 확인합니다.')) return;
-  DB=blankDB(); save(); applyTheme(); toast('모두 지웠습니다'); go('home');
+  wipePhone();
 };
+function wipePhone(){
+  wiping = true;
+  clearTimeout(syncT); syncT = null;
+  clearTimeout(mmT); mmT = null;
+  clearTimeout(mmSaveT); mmSaveT = null;
+  // 돌고 있던 맞추기가 이 열쇠로 더 올리거나 다시 적지 못하게 메모리에서도 비운다
+  syncCfg = { token:'', owner:'', repo:'', last:0, err:'' };
+  var done = false;
+  function clearKeys(){
+    var keys = [], i, k;
+    try{
+      for(i = 0; i < localStorage.length; i++){
+        k = localStorage.key(i);
+        if(k && k.indexOf('ourledger') === 0) keys.push(k);
+      }
+      keys.forEach(function(x){ localStorage.removeItem(x); });
+    }catch(e){}
+  }
+  clearKeys();
+  // 그 사이 다른 처리가 적어 넣은 것이 있어도 남지 않게, 새로 열기 직전에 한 번 더 지운다
+  function fin(){ if(done) return; done = true; clearKeys(); location.reload(); }
+  setTimeout(fin, 2000);
+  try{
+    var closed = mmDbP ? mmDbP.then(function(d){ d.close(); }, function(){}) : Promise.resolve();
+    closed.then(function(){
+      if(!window.indexedDB){ fin(); return; }
+      var q = indexedDB.deleteDatabase(MM_IDB);
+      q.onsuccess = q.onerror = q.onblocked = fin;
+    });
+  }catch(e){ fin(); }
+}
 
 /* ============================================================================
    16. 메모 (2026-12-11 신설) — 폰 기본 메모장처럼 쓰는 칸
    ----------------------------------------------------------------------------
    가계부 살림(DB)과 **완전히 따로** 둔다.
      - 폰 저장소의 다른 칸(MM_KEY), 창고의 다른 파일(MM_FILE)
-     - 가계부 맞추기(syncNow) · 백업 · 「모두 지우기」는 메모를 건드리지 않는다
+     - 가계부 맞추기(syncNow)는 메모를 건드리지 않는다.
+       백업 · 되돌리기 · 「이 폰에서 지우기」는 메모도 같이 다룬다(backupText · restoreMemo · wipePhone)
      - 메모 쪽 코드는 DB 를 읽기만 한다(사람 이름 DB.people)
    왜 따로인가: 옛 판 앱은 창고에 올릴 때 자기가 아는 항목만 골라 올린다(syncPayload).
    같은 파일에 넣으면 옛 판을 연 폰이 메모를 통째로 지워 버린다.
@@ -8807,11 +9051,16 @@ function mmNorm(){
   if(!MM.v) MM.v = 1;
 }
 function mmLoad(){
-  try{ var raw = localStorage.getItem(MM_KEY); MM = raw ? JSON.parse(raw) : mmBlank(); }
-  catch(e){ MM = mmBlank(); }
+  var raw = null;
+  try{
+    raw = localStorage.getItem(MM_KEY);
+    MM = raw ? JSON.parse(raw) : mmBlank();
+    if(!MM || typeof MM !== 'object' || Array.isArray(MM)) throw new Error('모양');
+  }catch(e){ keepBroken(MM_KEY, raw, '메모'); MM = mmBlank(); }
   mmNorm();
 }
 function mmStore(){
+  if(wiping) return false;
   try{ localStorage.setItem(MM_KEY, JSON.stringify(MM)); return true; }
   catch(e){
     alert('메모를 저장하지 못했습니다.\n\n폰의 저장 공간이 가득 찼습니다.\n방금 적은 것은 아직 저장되지 않았습니다.');
@@ -11399,6 +11648,12 @@ window.addEventListener('online', function(){ if(syncReady() && syncCfg.err) syn
 if(guideNeeded()) openGuide();
 /* 메모는 가계부가 다 뜬 다음에 켠다. 메모 쪽에서 무슨 일이 나도 가계부는 이미 떠 있다. */
 try{ memoBoot(); }catch(e){ console.error(e); }
+if(loadBroken.length) setTimeout(function(){
+  alert('이 폰에 저장된 ' + loadBroken.map(function(x){ return x.what; }).join('·') + ' 내용을 읽지 못했습니다.\n\n'
+      + (loadBroken.some(function(x){ return x.kept; }) ? '읽지 못한 원본은 이 폰에 따로 남겨 두었습니다.\n' : '')
+      + (syncReady() ? '두 폰 맞추기가 켜져 있어\n창고에서 다시 받아옵니다.'
+                     : '백업 파일이 있으면\n설정에서 되돌려 주세요.'));
+}, 300);
 </script>
 </body>
 </html>
