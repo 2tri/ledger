@@ -1113,10 +1113,12 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
           집 PC 에서 만드는 것이 편합니다.<br>
           만드는 순서는 안내 페이지에<br>
           그림과 함께 적어 두었습니다.<br>
-          만든 열쇠를 아래에 넣으세요.
+          만든 열쇠를 아래에 넣으세요.<br>
+          <b>이 저장소 하나만 열리는 열쇠</b><br>
+          (github_pat_ 로 시작)를 쓰세요.
         </div>
         <label class="tiny muted" style="display:block;margin:10px 0 3px 0">열쇠 붙여넣기</label>
-        <input id="sy-token" type="password" autocomplete="off" placeholder="github_pat_... 또는 ghp_...">
+        <input id="sy-token" type="password" autocomplete="off" placeholder="github_pat_...">
         <label class="tiny muted" style="display:block;margin:9px 0 3px 0">저장소 (비워두면 앱이 찾습니다)</label>
         <input id="sy-repo" autocomplete="off" placeholder="비워두거나  내아이디/저장소이름">
         <button class="btn" id="sy-on" style="margin:9px 0 0 0">연결 켜기</button>
@@ -1709,7 +1711,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 11:00';
+var APP_TOUCHED = '12-30 11:22';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -3213,7 +3215,7 @@ function renderHome(){
           그게 더 짧고 틀릴 여지도 없다. */
     var exNm=ex.names.join('·');
     fn.innerHTML += (fn.innerHTML?'<br>':'')
-      + '<b>'+exNm+' '+wonx(ex.sum)+'</b>은 뺐습니다.';
+      + '<b>'+mmEsc(exNm)+' '+wonx(ex.sum)+'</b>은 뺐습니다.';
   }
 
   drawNewAlert();
@@ -3551,7 +3553,7 @@ function renderBars(ym){
       });
     };
     var r=el('div','bar-row'); r.style.marginBottom='0';
-    var nm=el('div','nm', (c.emo?c.emo+' ':'')+c.label);
+    var nm=el('div','nm', mmEsc((c.emo?c.emo+' ':'')+c.label));
     if(homeBy==='who'){
       nm.style.cssText+=';display:flex;align-items:center;gap:7px';
       nm.textContent='';
@@ -3882,7 +3884,7 @@ function drawBudget(){
   if(!ps.length) ch.appendChild(el('div','tiny muted','카드·통장을 먼저 등록해주세요.'));
   ps.forEach(function(a){
     var on=bdraft.payIds.indexOf(a.id)>=0;
-    var btn=el('button', on?'on':'', a.name||KIND_LABEL[a.kind]);
+    var btn=el('button', on?'on':'', mmEsc(a.name||KIND_LABEL[a.kind]));
     btn.onclick=function(){
       var k=bdraft.payIds.indexOf(a.id);
       if(k>=0) bdraft.payIds.splice(k,1); else bdraft.payIds.push(a.id);
@@ -3900,7 +3902,7 @@ function drawBudget(){
   var ch2=el('div','chips');
   banks().forEach(function(a){
     var on=(bdraft.acctIds||[]).indexOf(a.id)>=0;
-    var btn=el('button', on?'on':'', a.name||'통장');
+    var btn=el('button', on?'on':'', mmEsc(a.name||'통장'));
     btn.onclick=function(){
       var i=bdraft.acctIds.indexOf(a.id);
       if(i>=0) bdraft.acctIds.splice(i,1); else bdraft.acctIds.push(a.id);
@@ -4039,7 +4041,7 @@ function txLine(t, viewId, noDate){
   var b=el('button','tx-line');
   var wc=(t.who===1)?'who1':'who0';
   var isMove=(t.type==='transfer');
-  var emo=el('div','emo '+(isMove?'':wc), isMove?'🔁':catOf(t.cat).e);
+  var emo=el('div','emo '+(isMove?'':wc), isMove?'🔁':mmEsc(catOf(t.cat).e));
   if(!isMove) emo.appendChild(el('i'));
   b.appendChild(emo);
   var mid=el('div','mid');
@@ -4612,7 +4614,7 @@ function renderPayField(b){
     if(pa && pa.kind==='card'){
       var link = pa.linkId ? assetName(pa.linkId) : '';
       b.appendChild(el('div','tiny muted',
-        link ? ('이 카드값은 <b>'+link+'</b>에서 빠집니다.')
+        link ? ('이 카드값은 <b>'+mmEsc(link)+'</b>에서 빠집니다.')
              : '이 카드에 <b>결제 통장이 연결되어 있지 않습니다.</b><br>살림 탭에서 연결하면 통장 잔고에도 반영됩니다.'));
     }
   }
@@ -4739,14 +4741,14 @@ function renderTopUpField(b){
 /* 목록 한 줄에 보일 글 — 종류 그림 + 이름 (카드는 결제통장까지) */
 function payRowLabel(a){
   var ico = a.kind==='cash' ? '💵' : a.kind==='bank' ? '🏦' : a.kind==='card' ? '💳' : '📦';
-  return ico + ' ' + (a.name || KIND_LABEL[a.kind]);
+  return ico + ' ' + mmEsc(a.name || KIND_LABEL[a.kind]);
 }
 /* 「누가」·「누구에게·무엇을 위해」 두 칸. */
 function renderWhoTargetField(b){
   b.appendChild(fldLabel('누가','who'));
   var ch2=el('div','chips');
   DB.people.forEach(function(nm,i){
-    var btn=el('button',(draft.who===i?'on ':'')+'p'+i, nm);
+    var btn=el('button',(draft.who===i?'on ':'')+'p'+i, mmEsc(nm));
     btn.onclick=function(){ draft.who=i; goNext='target'; drawSheet(); };
     ch2.appendChild(btn);
   });
@@ -4762,7 +4764,7 @@ function renderWhoTargetField(b){
   b.appendChild(fldLabel('누구에게 · 무엇을 위해','target'));
   var tCur=catOfTarget(draft.target);
   var tRow=el('button','pickrow');
-  tRow.innerHTML=(tCur?(tCur.e+' '+tCur.n):draft.target)+'<span class="arw">›</span>';
+  tRow.innerHTML=mmEsc(tCur?(tCur.e+' '+tCur.n):draft.target)+'<span class="arw">›</span>';
   tRow.onclick=function(){ openTargetPick(); };
   b.appendChild(tRow);
   b.appendChild(el('div','fld'));
@@ -4785,8 +4787,8 @@ function openTargetPick(){
   var g=el('div','grid4');
   visibleList(DB.targets).forEach(function(t){
     var btn=el('button', draft.target===t.n?'on':'');
-    btn.appendChild(el('span','e',t.e));
-    btn.appendChild(el('span',null,t.n));
+    btn.appendChild(el('span','e',mmEsc(t.e)));
+    btn.appendChild(el('span',null,mmEsc(t.n)));
     btn.onclick=function(){ draft.target=t.n; closeTargetPick(); goNext='memo'; drawSheet(); };
     g.appendChild(btn);
   });
@@ -4911,7 +4913,7 @@ function drawPayPick(){
   who.style.gridTemplateColumns='repeat(3,1fr)';
   [[0,DB.people[0]||'남편'],[1,DB.people[1]||'아내'],[2,'공동']].forEach(function(w){
     var mine=kindsOf(w[0]);
-    var btn=el('button', payPick.who===w[0]?'on':'', w[1]);
+    var btn=el('button', payPick.who===w[0]?'on':'', mmEsc(w[1]));
     btn.disabled = !mine.length;
     if(!mine.length) btn.style.opacity='.34';
     btn.onclick=function(){ payPick.who=w[0]; drawPayPick(); };
@@ -4950,7 +4952,7 @@ function drawPayPick(){
     var btn=el('button', curId===a.id?'on':'');
     var html = payRowLabel(a);
     if(a.kind==='card'){
-      html += '<span class="sub">' + (a.linkId ? assetName(a.linkId)+' 에서 빠짐' : '결제 통장이 연결 안 됨') + '</span>';
+      html += '<span class="sub">' + (a.linkId ? mmEsc(assetName(a.linkId))+' 에서 빠짐' : '결제 통장이 연결 안 됨') + '</span>';
     }else if(a.kind==='bank'){
       html += '<span class="sub">' + wonx(balanceOf(a)) + '</span>';
     }
@@ -5094,7 +5096,7 @@ function drawSheet(){
     if(recents.length){
       var rw=el('div','chips'); rw.style.marginTop='8px';
       recents.forEach(function(m){
-        var btn=el('button', draft.memo===m?'on':'', m);
+        var btn=el('button', draft.memo===m?'on':'', mmEsc(m));
         btn.onclick=function(){ draft.memo=m; mi.value=m; drawSheet(); };
         rw.appendChild(btn);
       });
@@ -5111,8 +5113,8 @@ function catGrid(list, allowAdd){
   var g=el('div','grid4');
   list.forEach(function(c){
     var btn=el('button', draft.cat===c.n?'on':'');
-    btn.appendChild(el('span','e',c.e));
-    btn.appendChild(el('span',null,c.n));
+    btn.appendChild(el('span','e',mmEsc(c.e)));
+    btn.appendChild(el('span',null,mmEsc(c.n)));
     btn.onclick=function(){ draft.cat=c.n; goNext='pay'; drawSheet(); };
     g.appendChild(btn);
   });
@@ -5929,7 +5931,7 @@ function drawGoalSheet(){
     var ch=el('div','chips');
     pool.forEach(function(a){
       var on=gdraft.ids.indexOf(a.id)>=0;
-      var btn=el('button', on?'on':'', a.name||KIND_LABEL[a.kind]);
+      var btn=el('button', on?'on':'', mmEsc(a.name||KIND_LABEL[a.kind]));
       btn.onclick=function(){
         var i=gdraft.ids.indexOf(a.id);
         if(i>=0) gdraft.ids.splice(i,1); else gdraft.ids.push(a.id);
@@ -6017,7 +6019,7 @@ function drawDetail(){
     var spent=cardSpentIn(a.id, detailYM);
     head.appendChild(el('div','tiny muted', a.kind==='card'?'이 카드로 쓴 돈':'현금으로 쓴 돈'));
     head.appendChild(el('div','bigamt num', wonx(spent)));
-    if(a.kind==='card') head.appendChild(el('div','tiny muted', a.linkId?('결제 통장 · '+assetName(a.linkId)):'결제 통장이 연결되어 있지 않습니다.'));
+    if(a.kind==='card') head.appendChild(el('div','tiny muted', a.linkId?('결제 통장 · '+mmEsc(assetName(a.linkId))):'결제 통장이 연결되어 있지 않습니다.'));
   }else{
     var f=monthFlow(a.id, detailYM);
     head.appendChild(el('div','tiny muted','지금 잔고'));
@@ -6048,7 +6050,7 @@ function drawDetail(){
       var cc=el('div','card');
       cc.appendChild(el('h2',null,'이 통장에서 빠지는 카드'));
       cards.forEach(function(x){
-        cc.appendChild(kv(x.name||'카드', wonx(cardSpentIn(x.id, detailYM))));
+        cc.appendChild(kv(mmEsc(x.name||'카드'), wonx(cardSpentIn(x.id, detailYM))));
       });
       b.appendChild(cc);
     }
@@ -6070,7 +6072,7 @@ function drawDetail(){
         if(!p[1].length){ fc.appendChild(el('div','tiny muted','이 달에는 없습니다.')); return; }
         p[1].forEach(function(r){
           var row=el('div','kv');
-          row.appendChild(el('span',null,(r.emo?r.emo+' ':'')+r.label+' · '+r.n+'건'));
+          row.appendChild(el('span',null,mmEsc((r.emo?r.emo+' ':'')+r.label)+' · '+r.n+'건'));
           var v=el('b','num', wonx(r.v)); v.style.color=p[2];
           row.appendChild(v);
           fc.appendChild(row);
@@ -6168,7 +6170,7 @@ function drawAsset(){
   var oc=el('div','chips');
   [0,1,2].forEach(function(w){
     var nm=w===2?'공동':(DB.people[w]||('사람'+(w+1)));
-    var btn=el('button',(ownerOf(adraft)===w?'on ':'')+(w===2?'':'p'+w), nm);
+    var btn=el('button',(ownerOf(adraft)===w?'on ':'')+(w===2?'':'p'+w), mmEsc(nm));
     btn.onclick=function(){ adraft.who=w; drawAsset(); };
     oc.appendChild(btn);
   });
@@ -6357,7 +6359,7 @@ function chipRow2(list, curId, onPick){
   var ch=el('div','chips');
   if(!list.length){ ch.appendChild(el('div','tiny muted','통장을 먼저 등록해주세요.')); return ch; }
   list.forEach(function(a){
-    var btn=el('button', curId===a.id?'on':'', a.name||KIND_LABEL[a.kind]);
+    var btn=el('button', curId===a.id?'on':'', mmEsc(a.name||KIND_LABEL[a.kind]));
     btn.onclick=function(){ onPick(a.id); };
     ch.appendChild(btn);
   });
@@ -6425,7 +6427,7 @@ function drawRules(){
   rules.forEach(function(r){
     var c=el('button','asset-card');
     var h=el('div','ah');
-    h.appendChild(el('div','nm', r.title||'(이름 없음)'));
+    h.appendChild(el('div','nm', mmEsc(r.title||'(이름 없음)')));
     h.appendChild(el('div','tag', KL[r.kind]||''));
     c.appendChild(h);
     var big=el('div','big num',
@@ -6436,9 +6438,9 @@ function drawRules(){
     if(r.kind==='income') big.style.color='var(--plus)';
     c.appendChild(big);
     c.appendChild(el('div','tiny muted', todoWhen(r)));
-    if(r.kind==='transfer') c.appendChild(kv('어디서 어디로', assetName(r.fromId)+' → '+assetName(r.toId)));
-    if(r.kind==='income')   c.appendChild(kv('들어오는 통장', assetName(r.toId)));
-    if(r.kind==='expense')  c.appendChild(kv('빠지는 곳', assetName(r.fromId)));
+    if(r.kind==='transfer') c.appendChild(kv('어디서 어디로', mmEsc(assetName(r.fromId)+' → '+assetName(r.toId))));
+    if(r.kind==='income')   c.appendChild(kv('들어오는 통장', mmEsc(assetName(r.toId))));
+    if(r.kind==='expense')  c.appendChild(kv('빠지는 곳', mmEsc(assetName(r.fromId))));
     c.appendChild(kv('시작한 달', ymLabel(r.since)));
     if(r.until) c.appendChild(kv('끝나는 달', ymLabel(r.until)));
     c.appendChild(kv('누가 하나', ruleIsAuto(r) ? '저절로 빠짐' : '내가 직접 옮김'));
@@ -6586,7 +6588,7 @@ function drawRule(){
     b.appendChild(fldLabel('누구 돈'));
     var ch=el('div','chips');
     DB.people.forEach(function(nm,i){
-      var btn=el('button',(rdraft.who===i?'on ':'')+'p'+i, nm);
+      var btn=el('button',(rdraft.who===i?'on ':'')+'p'+i, mmEsc(nm));
       btn.onclick=function(){ rdraft.who=i; drawRule(); };
       ch.appendChild(btn);
     });
@@ -6600,8 +6602,8 @@ function drawRule(){
     var g=el('div','grid4');
     DB.cats.forEach(function(c){
       var btn=el('button', rdraft.cat===c.n?'on':'');
-      btn.appendChild(el('span','e',c.e));
-      btn.appendChild(el('span',null,c.n));
+      btn.appendChild(el('span','e',mmEsc(c.e)));
+      btn.appendChild(el('span',null,mmEsc(c.n)));
       btn.onclick=function(){ rdraft.cat=c.n; drawRule(); };
       g.appendChild(btn);
     });
@@ -6756,7 +6758,7 @@ function gRows(items){
   items.forEach(function(it){
     var r=el('div','r');
     r.appendChild(document.createTextNode(it.name));
-    r.appendChild(el('span','sub'+(it.warn?' warn':''), it.sub));
+    r.appendChild(el('span','sub'+(it.warn?' warn':''), mmEsc(it.sub)));
     w.appendChild(r);
   });
   return w;
@@ -6893,7 +6895,7 @@ function drawListEditor(box, which){
   shown.forEach(function(c, i){
     var row=el('div','lerow');
 
-    var eb=el('button','leemo', c.e);
+    var eb=el('button','leemo', mmEsc(c.e));
     eb.title='아이콘 고르기';
     eb.onclick=function(){ pickEmoji(c.e, function(v){
       c.e=v; save(); renderSet();
@@ -6964,13 +6966,13 @@ function drawFind(){
   box.appendChild(head);
 
   Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }).forEach(function(c){
-    box.appendChild(kv('지금 「'+c+'」', by[c]+'건'));
+    box.appendChild(kv('지금 「'+mmEsc(c)+'」', by[c]+'건'));
   });
 
   box.appendChild(el('div','tiny muted','<div style="height:8px"></div>어느 분류로 옮길까요'));
   var ch=el('div','chips');
   visibleList(DB.cats).forEach(function(c){
-    var btn=el('button', findTarget===c.n?'on':'', c.e+' '+c.n);
+    var btn=el('button', findTarget===c.n?'on':'', mmEsc(c.e+' '+c.n));
     btn.onclick=function(){ findTarget=c.n; drawFind(); };
     ch.appendChild(btn);
   });
@@ -6979,7 +6981,7 @@ function drawFind(){
   if(findTarget){
     var stay=hits.filter(function(t){ return (t.cat||'기타')===findTarget; }).length;
     var move=hits.length-stay;
-    var go1=el('button','btn pri','「'+findTarget+'」로 '+move+'건 옮기기');
+    var go1=el('button','btn pri','「'+mmEsc(findTarget)+'」로 '+move+'건 옮기기');
     go1.style.marginTop='10px';
     go1.disabled = !move;
     if(!move) go1.style.opacity='.45';
@@ -7600,7 +7602,7 @@ function renderSince(){
   rows.forEach(function(e){
     var lab = dLabel(e);
     var row = el('button', 'since-row');
-    row.innerHTML = '<b>' + (e.title || '(이름 없음)') + '</b> '
+    row.innerHTML = '<b>' + mmEsc(e.title || '(이름 없음)') + '</b> '
                   + '<span class="num' + (e.date >= t ? ' soon' : '') + '">' + lab + '</span>';
     (function(ev){ row.onclick = function(){ openEvent(ev); }; })(e);
     box.appendChild(row);
@@ -7717,7 +7719,7 @@ function drawCalWarn(){
   w.appendChild(el('div', 'notice',
     '<b>' + y + '년은 음력 날짜표가 없습니다.</b><br>'
   + '음력은 2026~2046년만 뜹니다.<br>'
-  + '<b>' + names + '</b>'));
+  + '<b>' + mmEsc(names) + '</b>'));
 }
 
 function drawCalDay(){
@@ -7745,7 +7747,7 @@ function drawCalDay(){
     var t = el('i', 'dot'); t.style.background = evColor(e);
     row.appendChild(t);
     var box = el('div'); box.style.flex = '1';
-    box.appendChild(el('div', 'nm', e.title || '(이름 없음)'));
+    box.appendChild(el('div', 'nm', mmEsc(e.title || '(이름 없음)')));
     var sub = [];
     /* 여러 날에 걸치는 것은 「이 날」이라고 하면 거짓말이 된다 — 기간을 그대로 적는다. */
     var yy = +calSel.slice(0,4);
@@ -7761,7 +7763,7 @@ function drawCalDay(){
     if(e.dplus && e.date) sub.push(dLabel(e));
     sub.push(e.who === 2 ? '공동' : (DB.people[e.who] || ''));
     if(e.memo) sub.push(e.memo);
-    box.appendChild(el('div', 'tiny muted', sub.join(' · ')));
+    box.appendChild(el('div', 'tiny muted', mmEsc(sub.join(' · '))));
     row.appendChild(box);
     if(evHi[e.id]){ row.classList.add('hi'); row.appendChild(el('span', 'ev-hitag', evHi[e.id] === 'n' ? '새로' : '고침')); }
     (function(ev){ row.onclick = function(){ openEvent(ev); }; })(e);
@@ -8000,7 +8002,7 @@ function drawEvent(){
   b.appendChild(fldLabel('누구 일인가요'));
   var ch = el('div', 'chips');
   DB.people.forEach(function(nm, i){
-    var btn = el('button', (d.who === i ? 'on ' : '') + 'p' + i, nm);
+    var btn = el('button', (d.who === i ? 'on ' : '') + 'p' + i, mmEsc(nm));
     btn.onclick = function(){ d.who = i; drawEvent(); };
     ch.appendChild(btn);
   });
@@ -8320,9 +8322,9 @@ function drawSync(){
   if(!off || !on) return;
   if(st.off){ off.style.display=''; on.style.display='none'; return; }
   off.style.display='none'; on.style.display='';
-  var h = '창고 <b>' + syncCfg.owner + ' / ' + syncCfg.repo + '</b><br>'
+  var h = '창고 <b>' + mmEsc(syncCfg.owner) + ' / ' + mmEsc(syncCfg.repo) + '</b><br>'
         + '<b style="color:' + (st.bad ? 'var(--minus)' : 'inherit') + '">' + st.txt + '</b>';
-  if(st.bad && st.err) h += '<br><span class="muted">' + String(st.err).replace(/\n/g,'<br>') + '</span>';
+  if(st.bad && st.err) h += '<br><span class="muted">' + mmEsc(st.err).replace(/\n/g,'<br>') + '</span>';
   $('#sy-state').innerHTML = h;
   var fx = $('#sy-fix');
   if(fx) fx.style.display = (syncCfg.err === BROKEN_STORE_MSG) ? '' : 'none';
