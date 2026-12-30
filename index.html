@@ -988,7 +988,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
       <div class="trio">
         <div><div class="lbl">가진 것</div><div class="val num" id="a-plus" style="color:var(--plus)">0</div></div>
         <div><div class="lbl">갚을 것</div><div class="val num" id="a-minus" style="color:var(--minus)">0</div></div>
-        <div><div class="lbl">카드값</div><div class="val num" id="a-card">0</div></div>
+        <div><div class="lbl">나갈 카드값</div><div class="val num" id="a-card">0</div></div>
       </div>
       <div class="kv" id="a-house" style="display:none;margin-top:12px;padding-bottom:0"></div>
       <div class="notice" id="a-notice" style="margin:12px 0 0 0;display:none"></div>
@@ -1741,7 +1741,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 13:19';
+var APP_TOUCHED = '12-30 16:22';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -2088,7 +2088,7 @@ function syncNow(quiet){
     return syncPull().then(function(p){
       if(p.err) return { err:p.err };
       if(p.data && (+p.data.ver || 0) > DATA_VER) return { err: OLD_APP_MSG };
-      var rep = { added:0, changed:0, sets:[], newTx:[], evChg:[] };
+      var rep = { added:0, changed:0, sets:[], newTx:[], evChg:[] }, tidied = 0;
       if(p.data){
         var hadTx = liveTx().length > 0, hadAny = hadTx || liveEvents().length > 0;
         rep = mergeInto(DB, p.data);
@@ -2099,11 +2099,12 @@ function syncNow(quiet){
           rep.newTx.forEach(function(id){ newIds[id] = 1; });
           newSave();
         }
-        if(rep.added || rep.changed || rep.sets.length) syncGotNew = true;
+        tidied = tidyLinked();   // 손으로 적은 것과 저절로 적은 것이 겹쳤으면 받자마자 하나로
+        if(tidied || rep.added || rep.changed || rep.sets.length) syncGotNew = true;
         resnapSettings();       /* 받아온 것을 「내가 방금 고친 것」으로 세지 않게 */
         save();
       }
-      if(p.data && syncSame(syncPayload(), p.data)){
+      if(p.data && !tidied && syncSame(syncPayload(), p.data)){
         // 합친 결과가 창고와 같으면 올리지 않는다(맞출 때마다 파일 전체를 다시 올리지 않게)
         syncCfg.last = Date.now(); syncCfg.err = '';
         syncShape = JSON.stringify(syncPayload());
@@ -2518,8 +2519,24 @@ function incomeOfRule(ruleId, ym){
       잡았다 — 1~6월이 전부 0으로 나왔다).
       ➡️ 그 규칙으로 찾은 게 없으면 **통장 전체 수입에서 「따로 옮기는 것들」만 빼서** 쓴다.
          빼는 대상 = 같은 통장에서 나가는 다른 `auto` 이체 규칙의 고정 금액(수당 등). */
+/* 그 달에 이 통장으로 들어온 **월급 쪽 수입**만 — 분류나 메모가 월급이거나, 수입 반복에 이어진 것(수당).
+   상금·성과금처럼 어쩌다 들어온 것은 세지 않는다(2026-12-30).
+   왜 — 전에는 통장 전체 수입을 셌다. 상금을 먼저 적고 월급을 옮기면 상금만큼 월급이 적게 적혔다. */
+function wageIncomeInto(acctId, ym, wr){
+  var s=0;
+  liveTx().forEach(function(t){
+    if(t.type!=='income' || t.toId!==acctId || ymOf(t.date)!==ym) return;
+    var x=t.ruleId ? ruleById(t.ruleId) : null;
+    var m=t.memo||'', wage=(t.cat==='급여' || (wr.cat && t.cat===wr.cat)
+      || (/월급|급여/.test(m) && !/통장|이자|상금/.test(m)));   // 「월급통장 이자」 같은 것은 월급이 아니다
+    if(!wage && !(x && x.kind==='income')) return;
+    s+=t.amount;
+  });
+  return s;
+}
 function payInAmount(r, ym){
-  if(!r.payInRule) return incomeInto(r.fromId, ym);
+  var wr=wageRuleOf(r);
+  if(!r.payInRule) return wr ? wageIncomeInto(r.fromId, ym, wr) : incomeInto(r.fromId, ym);
   /* ① 그 수입 규칙으로 만들어진 것이 있으면 그게 정답이다(7월 이후처럼 `ruleId` 가 붙은 것). */
   var only = incomeOfRule(r.payInRule, ym);
   if(only > 0) return only;
@@ -2527,7 +2544,7 @@ function payInAmount(r, ym){
         **같이 들어오지만 따로 옮기는 수입**(수당 등)만 뺀다.
      🚨 「그 통장에서 나가는 고정 이체를 다 뺀다」로 하면 안 된다 — 청약·적금까지 빠져서
         1~6월이 매달 어긋났다(2026-09-01 실측으로 잡았다). **수입 쪽만 봐야 한다.** */
-  var total = incomeInto(r.fromId, ym), apart = 0;
+  var total = wr ? wageIncomeInto(r.fromId, ym, wr) : incomeInto(r.fromId, ym), apart = 0;
   liveRules().forEach(function(x){
     if(x.deleted || x.id === r.payInRule) return;
     if(x.kind !== 'income' || x.toId !== r.fromId) return;   /* 같은 통장으로 들어오는 다른 수입 */
@@ -2548,7 +2565,7 @@ function payInAmount(r, ym){
 
    🔑 **월급 + 수당 두 덩어리**로 들어오는 경우가 있다.
       수당(고정 금액)은 앱이 이미 저절로 적어 두므로,
-      **월급 = 옮긴 금액 − 그 달에 이미 적힌 수입** 으로 갈라진다.
+      **월급 = 옮긴 금액 − 그 달에 이미 적힌 수당** 으로 갈라진다.
       다른 수입이 없으면 옮긴 금액이 그대로 월급이 된다. */
 /* 🆕 2026-10-12 — 월급을 옮기는 이체가 **어느 월급 반복과 한 쌍인지** 찾는다.
    예전에는 `wageRuleId`/`viaTransfer` 가 데이터에 직접 적혀 있어야 했는데, 그 값을
@@ -2598,7 +2615,17 @@ function wageFromTransfer(d){
     if(!t.deleted && t.ruleId===wr.id && ymOf(t.date)===ym) dup=true;
   });
   if(dup) return null;
-  var rest = d.amount - incomeInto(d.fromId, ym);
+  /* 이미 적힌 월급·수당은 뺀다. 상금 같은 다른 수입이 있으면 옮긴 돈에 그것이 섞였는지 앱은 알 수 없으므로 묻는다(2026-12-30).
+     전에는 무조건 빼서, 상금을 먼저 적고 월급만 옮기면 상금만큼 월급이 적게 적혔다. */
+  var fixed = wageIncomeInto(d.fromId, ym, wr), other = incomeInto(d.fromId, ym) - fixed, rest = d.amount - fixed;
+  if(other>0 && rest>0){
+    if(rest===other || d.amount===other) return null;   // 옮긴 돈이 이미 적힌 수입과 딱 같다 — 그 수입을 옮긴 것이다
+    var cut = rest - other;
+    if(!confirm('이 통장에 '+(+ym.slice(5,7))+'월에 들어온 다른 돈 '+wonx(other)+'이 적혀 있습니다.\n'
+      + '지금 옮긴 '+wonx(d.amount)+'은 그 돈과 상관없는 월급인가요?\n\n'
+      + '[확인] 네, 모두 월급입니다\n  · 월급 '+wonx(rest)+'으로 적습니다\n'
+      + '[취소] 아니요, 적혀 있는 돈이 섞여 있습니다\n  · '+(cut>0 ? '월급 '+wonx(cut)+'으로 적습니다' : '월급은 따로 적지 않습니다'))) rest = cut;
+  }
   if(rest<=0) return null;
   DB.tx.push({ id:ruleTxId(wr.id, ym), ts:Date.now()+1, date:d.date, type:'income',
     amount:rest, cat:wr.cat||'급여', payId:'', fromId:'', toId:d.fromId,
@@ -2638,24 +2665,33 @@ function txDelta(t, assetId){
      && !cardHasBill(assetById(t.payId))) d-=t.amount;
   return d;
 }
+/* monthly·interest·principal 은 「이번 달 낼 돈」이다. 달이 끝날 때까지 이번 달 회차를 보여 준다(2026-12-30).
+   전에는 상환일이 지나면 그 달이 남았는데도 다음 달 몫이 나왔다.
+   paid·balance 는 전처럼 상환일을 기준으로 센다. */
 function mortgageState(a){
   var P=+a.principal||0, n=+a.months||0, r=(+a.rate||0)/100/12;
   var k=Math.min(n, monthsBetween(a.start,new Date()));
+  var td=todayStr(), due=1;   // 이번 달이 몇 번째 회차인가. 첫 회차 전이면 첫 회차를 보여 준다
+  if(a.start) due=Math.max(1, (+td.slice(0,4) - +a.start.slice(0,4))*12 + (+td.slice(5,7) - +a.start.slice(5,7)));
   var out={ paid:k, total:n, balance:P, monthly:0, interest:0, principal:0, endYM:'' };
   if(P<=0||n<=0) return out;
   if(a.method==='원금균등'){
-    var pp=P/n, balBefore=Math.max(0,P-pp*k);
+    var pp=P/n;
     out.balance=Math.max(0,P-pp*k);
-    out.interest=balBefore*r;
-    out.principal=k<n?pp:0;
-    out.monthly=out.interest+out.principal;
+    if(due<=n){
+      out.interest=Math.max(0,P-pp*(due-1))*r;
+      out.principal=pp;
+      out.monthly=out.interest+out.principal;
+    }
   }else{
     var M = (r===0) ? P/n : P*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
-    var bal = (r===0) ? P-M*k : P*Math.pow(1+r,k)-M*(Math.pow(1+r,k)-1)/r;
-    out.balance=Math.max(0,bal);
-    out.interest=out.balance*r;
-    out.principal=Math.max(0,M-out.interest);
-    out.monthly=k<n?M:0;
+    var balAt=function(j){ return Math.max(0, (r===0) ? P-M*j : P*Math.pow(1+r,j)-M*(Math.pow(1+r,j)-1)/r); };
+    out.balance=balAt(k);
+    if(due<=n){
+      out.interest=balAt(due-1)*r;
+      out.principal=Math.max(0,M-out.interest);
+      out.monthly=M;
+    }
   }
   if(a.start){
     var p=a.start.split('-'), y=+p[0], m=+p[1]-1+n;
@@ -2853,8 +2889,17 @@ function netWorth(){
     if(isHouse(a)){ if(v<0) hMinus+=-v; else hPlus+=v; return; }
     if(v<0) minus+=-v; else { plus+=v; byOwner[ownerOf(a)]+=v; }
   });
+  /* 「나갈 카드값」 = 아직 통장에서 안 빠진 카드값 전부 (2026-12-30 고침).
+     전에는 「이번 달에 쓴 돈」을 더해서, 매달 1일이면 빠질 돈이 그대로인데도 0원이 됐다.
+     쓴 날 바로 빠지는 카드(결제일 없음)는 이미 빠졌으므로 세지 않는다.
+     지운 카드도 아직 안 빠진 돈은 통장에서 빠지므로 센다(통장 줄의 「카드값 빼면」과 같게).
+     결제 통장을 안 이은 카드는 언제 빠지는지 모르므로 전처럼 이번 달에 쓴 돈을 센다. */
   var cardSum=0, ym=ymOf(todayStr());
-  liveAssets().forEach(function(a){ if(a.kind==='card') cardSum+=cardSpentIn(a.id,ym); });
+  DB.assets.forEach(function(a){
+    if(a.kind!=='card') return;
+    if(cardHasBill(a)) cardSum+=cardPending(a);
+    else if(!a.deleted && !a.linkId) cardSum+=cardSpentIn(a.id,ym);
+  });
   return { plus:plus, minus:minus, net:plus-minus, byOwner:byOwner, card:cardSum, negBanks:negBanks,
            house:{ plus:hPlus, minus:hMinus } };
 }
@@ -3027,6 +3072,40 @@ function guessRule(d){
   });
   return (fit.length === 1) ? fit[0] : null;   /* 둘 이상이면 못 가르므로 안 붙인다 */
 }
+/* 손으로 적은 것이 「앱이 저절로 적는 반복」의 이번 달 몫과 같아 보이면 그 반복을 돌려준다 (2026-12-30).
+   왜 — guessRule 은 「챙길 것」(직접 적는 반복)만 본다. 그래서 저절로 적는 반복과 같은 것을
+   먼저 손으로 적으면 날짜가 됐을 때 앱이 한 줄 더 적어서 두 번 쓴 것이 됐다.
+   🚨 여기서는 짚기만 한다. 붙일지는 저장할 때 **꼭 물어본다** — 잘못 붙이면 그 달 몫이 빠진다.
+   돈이 오간 곳이 같고, 이름이 겹치거나(금액은 달라도 된다 — 달러로 내는 구독처럼)
+   분류가 같고 금액이 10% 안쪽일 때만 짚는다. 이번 달 몫이 이미 적혀 있으면 짚지 않는다. */
+function autoRuleLike(d){
+  var ym=ymOf(d.date), ix=ruleTxIndex(), best=null, bestGap=0;
+  var norm=function(x){ return String(x||'').replace(/\s+/g,''); }, memo=norm(d.memo);
+  liveRules().forEach(function(r){
+    if(r.active===false || !ruleMakesTx(r) || r.kind!==d.type) return;
+    if(!r.since || r.since>ym || (r.until && r.until<ym)) return;
+    if(ix.byId[ruleTxId(r.id,ym)] || ix.hand[r.id+'|'+ym]) return;
+    if(d.type==='expense'  && r.fromId!==d.payId) return;
+    if(d.type==='income'   && r.toId!==d.toId) return;
+    if(d.type==='transfer' && (r.fromId!==d.fromId || r.toId!==d.toId)) return;
+    var amt=instAmount(r, ym), t=norm(r.title);
+    if(!(amt>0)) return;
+    var gap=Math.abs(d.amount-amt)/amt;
+    var byName=!!(t && memo.length>=2 && (memo.indexOf(t)>=0 || t.indexOf(memo)>=0));
+    var byAmt=gap<=0.1 && (d.type==='transfer' || (r.cat||'')===(d.cat||''));
+    if(!byName && !byAmt) return;
+    if(!byName) gap+=10;                       // 이름이 겹치는 쪽을 먼저 본다
+    if(!best || gap<bestGap){ best=r; bestGap=gap; }
+  });
+  return best;
+}
+function askAutoRule(r, d){
+  var ym=ymOf(d.date), day=Math.min(+r.day||1, daysInMonth(ym));
+  return confirm('매달 저절로 적히는 「'+(r.title||'반복')+'」과(와) 같은 것인가요?\n'
+    + '('+(+ym.slice(5,7))+'월 '+day+'일에 '+wonx(instAmount(r, ym))+'이 적힐 예정입니다)\n\n'
+    + '[확인] 같은 것입니다\n  · '+(+ym.slice(5,7))+'월에는 저절로 적지 않습니다\n'
+    + '[취소] 다른 것입니다\n  · 그날 따로 한 줄 더 적힙니다');
+}
 // 저절로 만든 줄의 정렬용 시각. 두 폰이 같은 값을 내도록 날짜와 반복 번호로만 정한다.
 function autoTs(date, ruleId){
   var h=0, i, id=String(ruleId||'');
@@ -3071,22 +3150,53 @@ function ruleDueMonths(r){
   }
   return out;
 }
-// 이 반복의 줄 찾기: byId = 고유번호로(지움 표시 포함), hand = 손으로 적어 연결한 줄이 있는 달
+// 이 반복의 줄 찾기: byId = 고유번호로(지움 표시 포함),
+//  hand = 손으로 적어 연결한 줄이 있는 달 → 그 줄의 날짜(여럿이면 가장 이른 날).
+//  gone = 연결한 줄을 지운 달. 지난 달이면 전처럼 다시 만들지 않고, 이번 달이면 그 달 몫을 다시 적는다(2026-12-30) —
+//         막아 두면 잘못 이은 것을 지워도 이번 달 몫이 영영 안 적힌다.
 function ruleTxIndex(){
-  var byId={}, hand={};
+  var byId={}, hand={}, gone={};
   DB.tx.forEach(function(t){
     if(!t || !t.id) return;
     if(!byId[t.id] || byId[t.id].deleted) byId[t.id]=t;
-    if(t.ruleId && String(t.id).indexOf('R'+t.ruleId+'_')!==0) hand[t.ruleId+'|'+ymOf(t.date)]=1;
+    if(t.ruleId && String(t.id).indexOf('R'+t.ruleId+'_')!==0){
+      var k=t.ruleId+'|'+ymOf(t.date);
+      if(t.deleted) gone[k]=1;
+      else if(!hand[k] || t.date<hand[k]) hand[k]=t.date;
+    }
   });
-  return { byId:byId, hand:hand };
+  return { byId:byId, hand:hand, gone:gone };
+}
+/* 한 반복의 같은 달에 「손으로 적어 이은 줄」과 「저절로 적은 줄」이 겹치면 한 줄만 남긴다 (2026-12-30).
+   상대 폰이 손으로 적은 것을 받기 전에 이 폰이 저절로 적으면 겹친다.
+   지우는 것은 아무도 손대지 않은 저절로 줄뿐이다. 손 줄의 날짜가 더 뒤면 다른 것일 수 있어 그대로 둔다.
+   이은 손 줄이 나중에 지워지면, 여기서 지웠던 줄(autoDel 이 'hand')을 그 내용 그대로 되살려 그 달 몫이 사라지지 않게 한다.
+   되살린 줄에는 tidy 에 그 시각을 적는다. updated 와 같으면 그 뒤로 아무도 손대지 않은 것이라, 손 줄이 「되돌리기」로 돌아오면 다시 지울 수 있다.
+   시각은 지금과 「그 줄의 시각 다음」 가운데 늦은 쪽 — 상대 폰 시계가 빨라도 이 정리가 밀리지 않게. */
+function tidyLinked(){
+  var ix=ruleTxIndex(), n=0, now=Date.now();
+  liveRules().forEach(function(r){
+    var due=ruleDueMonths(r);
+    Object.keys(due).forEach(function(ym){
+      var cur=ix.byId[ruleTxId(r.id, ym)], h=ix.hand[r.id+'|'+ym];
+      if(!cur) return;
+      var at=Math.max(now, (+cur.updated||0)+1);
+      if(h && !cur.deleted && (cur.updated===1 || cur.tidy===cur.updated) && h<=cur.date){
+        cur.deleted=true; cur.autoDel='hand'; cur.updated=at; n++;
+      }else if(!h && cur.deleted && cur.autoDel==='hand'){
+        cur.deleted=false; delete cur.autoDel; cur.tidy=cur.updated=at; n++;
+      }
+    });
+  });
+  return n;
 }
 // opt.now    : 만든 줄에 지금 시각을 찍는다(사용자가 고른 「다시 만들기」)
 // opt.stamp  : 만든 줄에 찍을 시각을 정해 준다(백업 파일로 되돌리기)
 // opt.revive : 「다시 만들기」나 되돌리기가 지웠던 줄(autoDel)을 되살린다
 function runRules(onlyId, opt){
   opt = opt || {};
-  var made=0, stamp = opt.stamp || (opt.now ? Date.now() : 1), ix=ruleTxIndex();
+  var tidied=tidyLinked();
+  var made=0, stamp = opt.stamp || (opt.now ? Date.now() : 1), ix=ruleTxIndex(), nowYM=ymOf(todayStr());
   liveRules().forEach(function(r){
     if(onlyId && r.id!==onlyId) return;
     var due=ruleDueMonths(r);
@@ -3094,16 +3204,18 @@ function runRules(onlyId, opt){
       var cur=ix.byId[ruleTxId(r.id, ym)];
       if(cur){
         // 이 달 몫의 줄이 이미 있다. 날짜를 다른 달로 옮겼든 지웠든 다시 만들지 않는다.
-        if(opt.revive && cur.deleted && cur.autoDel){ txSet(cur, autoTxOf(r, ym, due[ym], stamp)); made++; }
+        if(opt.revive && cur.deleted && cur.autoDel && !ix.hand[r.id+'|'+ym]){ txSet(cur, autoTxOf(r, ym, due[ym], stamp)); made++; }
         return;
       }
       if(ix.hand[r.id+'|'+ym]) return;   // 손으로 적어 연결한 줄이 이 달에 있다
+      if(ix.gone[r.id+'|'+ym] && ym<nowYM) return;   // 지난 달 것을 사람이 지웠다
       var t=autoTxOf(r, ym, due[ym], stamp);
       DB.tx.push(t); ix.byId[t.id]=t;
       made++;
     });
   });
-  if(made){ save(); }
+  if(made || tidied){ save(); }
+  runRules.tidied=tidied;   // 새로 만든 줄 수와 섞지 않는다(「N건 기록했습니다」에 들어가지 않게)
   return made;
 }
 
@@ -3125,7 +3237,7 @@ function ruleAutoCount(ruleId){
 //  - 손으로 적어 연결한 줄, 사용자가 전에 지운 줄은 건드리지 않는다
 function rebuildRule(ruleId){
   var r=ruleById(ruleId), pre='R'+ruleId+'_', now=Date.now();
-  var want=ruleDueMonths(r), wiped=0, redone=0, seen={};
+  var want=ruleDueMonths(r), wiped=0, redone=0, seen={}, hand=ruleTxIndex().hand;
   DB.tx = DB.tx.filter(function(t){
     if(!t || t.ruleId!==ruleId || t.deleted) return true;
     if(String(t.id).indexOf(pre)!==0) return true;
@@ -3133,8 +3245,9 @@ function rebuildRule(ruleId){
     if(seen[t.id]) return false;
     seen[t.id]=1;
     var ym=String(t.id).slice(pre.length);
-    if(want[ym]){ txSet(t, autoTxOf(r, ym, want[ym], now)); redone++; }
-    else { t.deleted=true; t.autoDel=true; t.updated=now; wiped++; }
+    var h=hand[ruleId+'|'+ym], dup=!!(h && h<=t.date);   // 손으로 적어 이은 줄이 있는 달이면 저절로 줄은 겹친 것이다
+    if(want[ym] && !dup){ txSet(t, autoTxOf(r, ym, want[ym], now)); redone++; }
+    else { t.deleted=true; t.autoDel=(want[ym] ? 'hand' : true); t.updated=now; wiped++; }
     return true;
   });
   save();
@@ -3145,7 +3258,7 @@ function rebuildRule(ruleId){
 function ruleGapMonths(r){
   var due=ruleDueMonths(r), ix=ruleTxIndex(), nowYM=ymOf(todayStr());
   return Object.keys(due).filter(function(ym){
-    return ym<nowYM && !ix.byId[ruleTxId(r.id, ym)] && !ix.hand[r.id+'|'+ym];
+    return ym<nowYM && !ix.byId[ruleTxId(r.id, ym)] && !ix.hand[r.id+'|'+ym] && !ix.gone[r.id+'|'+ym];
   }).sort();
 }
 // 「이번 달부터만」: 건너뛸 달에 지움 표시된 줄을 미리 만들어 둔다(그러면 다시 안 생긴다)
@@ -3266,10 +3379,14 @@ function renderHome(){
   var mv=monthMoves(ym), sv=$('#h-saved');
   if(mv.saved>0){
     var rate = s.in>0 ? Math.round(mv.saved/s.in*100) : 0;
-    sv.innerHTML='남은 돈 가운데 <b>'+wonx(mv.saved)+'</b>을 모았습니다.'
-               + (s.in>0 ? '<br>번 돈의 <b>'+rate+'%</b>쯤입니다.' : '');
+    /* 번 돈으로 모자란 달에는 「남은 돈 가운데」가 사실이 아니다(2026-12-30). 위의 「잔액」과 같은 숫자로 말한다. */
+    sv.innerHTML=((mc.left<0 || s.net<mv.saved) ? '' : '남은 돈 가운데 ')+'<b>'+wonx(mv.saved)+'</b>을 모았습니다.'
+               + (s.in>0 ? '<br>번 돈의 <b>'+rate+'%</b>쯤입니다.' : '')
+               + (mc.left<0 ? '<br>'+(mc.saved>mv.saved ? '쓴 돈과 보증금·빚으로 옮긴 돈까지' : '쓴 돈까지')+' 더하면<br>번 돈보다 <b>'+wonx(-mc.left)+'</b> 더 나갔습니다.' : '');
   }else if(mv.saved<0){
-    sv.innerHTML='적금·투자에서 <b>'+wonx(-mv.saved)+'</b>을 뺐습니다.';
+    /* 적금을 빼서 보증금·빚으로 옮긴 달은 위의 「저축」이 이 글과 달라 보인다. 까닭을 같이 적는다(2026-12-30). */
+    sv.innerHTML='적금·투자에서 <b>'+wonx(-mv.saved)+'</b>을 뺐습니다.'
+               + (mc.saved>mv.saved ? '<br>위의 「저축」에는 보증금·빚으로 옮긴 돈<br><b>'+wonx(mc.saved-mv.saved)+'</b>이 들어 있습니다.' : '');
   }else{
     sv.innerHTML='';
   }
@@ -3639,8 +3756,8 @@ function upcomingRules(ym){
     var d=Math.min(+r.day||1, daysInMonth(ym));
     var date=ym+'-'+pad2(d);
     if(date<=today) return;
-    // 직접 적는 반복인데 이번 달 것을 이미 적었으면 뺀다
-    if(!ruleMakesTx(r) && liveTx().some(function(t){ return t.ruleId===r.id && ymOf(t.date)===ym; })) return;
+    // 이번 달 것을 이미 적었으면 뺀다(저절로 적는 반복에 손으로 적은 줄을 이은 때도 — 2026-12-30)
+    if(liveTx().some(function(t){ return t.ruleId===r.id && ymOf(t.date)===ym; })) return;
     out.push({ date:date, day:d, title:(r.title||'이름 없음'), kind:r.kind, amount:+r.amount, varAmt:!!r.varAmt });
   });
   out.sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:0; });
@@ -3906,7 +4023,7 @@ function renderBudget(ym){
   var dl=daysLeftIn(ym);
   // 한 줄 요약만 보이고, 나머지는 「자세히」를 눌렀을 때
   var note=el('div','tiny muted');
-  if(over)        note.innerHTML='예산보다 <b>'+wonx(-left)+'</b> 더 씀 · '+dl+'일 남음';
+  if(over)        note.innerHTML='예산보다 <b>'+wonx(-left)+'</b> 더 씀'+(dl>0 ? ' · '+dl+'일 남음' : '');
   else if(dl>0)   note.innerHTML='남은 '+dl+'일 · <b>하루 '+wonx(Math.floor(left/dl))+'꼴</b>';
   else            note.innerHTML='지난 달을 보고 있습니다.';
   c.appendChild(note);
@@ -5690,6 +5807,10 @@ function commitTx(keepOpen){
     var hit = null;
     if(!draft.ruleId){
       hit = guessRule(draft);
+      if(!hit){
+        var like = autoRuleLike(draft);
+        if(like && askAutoRule(like, draft)) hit = like;   // 저절로 적는 반복과 같은 것인지는 꼭 물어본다
+      }
       if(hit) draft.ruleId = hit.id;
     }
     if(!topUpNeed()) draft.topUp=-1;   // 금액을 줄여 충전이 필요 없어졌으면 골라 둔 충전 금액은 버린다
@@ -5735,6 +5856,7 @@ function commitTx(keepOpen){
     draft.amount=0; draft.cat=''; draft.memo='';
     draft.topUp=-1;   /* 충전은 건마다 다르므로 이어 적을 때 다시 묻는다 */
     draft.inst=0;     /* 할부도 건마다 다르다 */
+    draft.ruleId='';  /* 어느 반복의 것인지도 건마다 다르다 */
     drawSheet(); $('#sh-body').scrollTop=0;
   }else{
     toast(editingId ? '고쳤습니다' : (msg || '저장했습니다'));
@@ -5854,16 +5976,19 @@ function renderAsset(){
   $('#a-help').innerHTML='통장 잔고는 <b>적어둔 기준 금액에<br>그 뒤 내역을 더한 값</b>입니다.<br>'
         + '실제 잔고와 어긋나면<br>기준 금액을 다시 적어주세요.<br><br>'
         + '<b>집과 집 대출</b>은 큰 숫자에서 빼고<br>바로 아래에 따로 보여 줍니다.<br>'
-        + '집·대출을 고칠 때 「집과 관련된 것」으로<br>정할 수 있습니다.';
+        + '집·대출을 고칠 때 「집과 관련된 것」으로<br>정할 수 있습니다.<br><br>'
+        + '<b>나갈 카드값</b>은 아직 통장에서<br>안 빠진 카드값을 모두 더한 것입니다.'
+        + (liveAssets().some(function(a){ return a.kind==='card' && !a.linkId; })
+            ? '<br>결제 통장을 안 이은 카드는<br>이번 달에 쓴 돈만 셉니다.' : '');
   // 꼭 알아야 하는 경고만 카드에 보인다
   var msg='';
   if(nw.negBanks && nw.negBanks.length){
     msg+='<b>잔고가 마이너스인 통장이 '+nw.negBanks.length+'개 있습니다.</b><br>'
        + nw.negBanks.slice(0,4).map(mmEsc).join(' · ')
        + (nw.negBanks.length>4 ? ' 외 '+(nw.negBanks.length-4)+'개' : '') + '<br>'
-       + '기준 금액을 안 적어서 그렇습니다.<br>'
+       + '빠뜨린 내역이 있거나<br>기준 금액이 실제와 다르면 이렇게 됩니다.<br>'
        + '<b>빚으로 세지 않고 있습니다.</b><br>'
-       + '통장을 눌러 지금 잔액을 적어주세요.';
+       + '통장을 눌러 「잔액 맞추기」를 해 주세요.';
   }
   $('#a-notice').innerHTML=msg;
   $('#a-notice').style.display = msg ? '' : 'none';
@@ -5932,6 +6057,7 @@ function assetCard(a, ym){
     big=el('div','big num', wonx(spent)); big.style.color=spent?'var(--minus)':'var(--txt)';
     label='이번 달 이 카드로 쓴 돈';
     if(!a.linkId) line='결제 통장 연결 안 됨';
+    else if(nb && !nb.amount) line=(+nb.date.slice(5,7))+'월 '+(+nb.date.slice(8,10))+'일에 빠질 돈 없음';
     else if(nb) line=(+nb.date.slice(5,7))+'월 '+(+nb.date.slice(8,10))+'일에 '+mmEsc(assetName(a.linkId))
                     +'에서 <b>'+wonx(nb.amount)+'</b> 빠짐';
     else line=mmEsc(assetName(a.linkId))+'에서 쓴 날 바로 빠짐';
@@ -6604,7 +6730,8 @@ function drawAsset(){
     var c2=el('div'); c2.appendChild(fldLabel('총 개월수')); c2.appendChild(inp('months','예: 360','tel'));
     r2.appendChild(c1); r2.appendChild(c2); b.appendChild(r2);
     b.appendChild(el('div','fld'));
-    b.appendChild(fldLabel('첫 상환일'));
+    // 회차는 이 날짜의 다음 달부터 센다. 전에는 이름이 「첫 상환일」이라 그대로 적으면 한 달 늦게 세었다(2026-12-30)
+    b.appendChild(fldLabel('대출 시작일 (첫 상환일보다 한 달 앞)'));
     b.appendChild(inp('start','','date'));
     b.appendChild(el('div','fld'));
     b.appendChild(fldLabel('상환 방식'));
@@ -6895,7 +7022,8 @@ function drawRule(){
     + '챙길 것을 누르면<br><b>그 달 들어온 돈</b>이<br>금액칸에 미리 채워집니다.<br>'
     + '다르면 고쳐서 적으면 됩니다.<br><br>'
     + '<b>통장에 남아 있던 돈은<br>안 셉니다.</b><br>'
-    + '월급 말고 <b>수당</b>처럼<br>같이 들어온 것은 <b>더해서</b> 셉니다.'));
+    + '월급 말고 <b>수당</b>처럼<br>반복으로 적어 둔 것은 <b>더해서</b> 셉니다.<br>'
+    + '상금처럼 어쩌다 들어온 것은<br>안 셉니다.'));
   }
 
   /* 「내가 손을 대야 하나」 — 이게 없어서 수동인 것도 앱이 멋대로 기록을 만들었다. */
@@ -11647,7 +11775,7 @@ syncLoadCfg();
 var rulesDay = '';
 function rulesTick(){
   rulesDay = todayStr();
-  if(runRules()) refreshAfterSync();
+  if(runRules() || runRules.tidied) refreshAfterSync();
 }
 if(!syncReady()){ rulesDay = todayStr(); runRules(); }
 go('home');
