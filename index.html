@@ -497,6 +497,20 @@ select{appearance:none;-webkit-appearance:none;
 .btn.pri{background:var(--accent);color:#fff}
 .btn.dan{color:var(--minus)}
 .btn:active{opacity:.7}
+.help>summary,.fold>summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.help>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
+.help>summary{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px 0}
+.help>summary h2{margin:0}
+.help>summary .q{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--sub)}
+.help[open]>summary .q{background:var(--line2);color:var(--txt)}
+.help>.tiny{line-height:1.6;margin:-4px 0 14px 0}
+.fold{border-top:1px solid var(--line2);margin-top:14px}
+.fold>summary{display:flex;align-items:center;justify-content:space-between;padding:14px 0 0 0;
+  font-size:14.5px;font-weight:700;color:var(--sub);letter-spacing:-.35px}
+.fold>summary i{font-style:normal;font-size:18px;line-height:1;transition:transform .15s}
+.fold[open]>summary i{transform:rotate(90deg)}
+.fold>.in{padding-top:12px}
 
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + var(--safe-b) + 96px);
   background:#191F28;color:#fff;padding:13px 22px;border-radius:999px;font-size:15px;font-weight:700;
@@ -988,150 +1002,104 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
   <!-- ══════════ 설정 ══════════ -->
   <section class="page" id="pg-set">
     <div class="head"><h1>설정</h1></div>
-
     <div class="card">
-      <h2>처음 준비</h2>
-      <div class="tiny muted" style="line-height:1.7">
-        통장·카드·매달 오가는 돈을<br>
-        순서대로 등록하는 안내입니다.<br>
-        둘이 앉아서 한 번만 하면 됩니다.
-      </div>
-      <button class="btn" id="s-guide" style="margin:10px 0 0 0">처음 준비 열기</button>
-    </div>
-
-    <div class="card">
-      <h2>화면 밝기</h2>
-      <div class="seg" id="s-theme" style="grid-template-columns:repeat(2,1fr);margin-bottom:0">
+      <details class="help">
+        <summary><h2>기본</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
+          입력할 때 「누가」 칸에<br>
+          이 이름이 나옵니다.<br>
+          두 폰에서 적은 것도<br>
+          이 이름으로 구분됩니다.
+        </div>
+      </details>
+      <div class="seg" id="s-theme" style="grid-template-columns:repeat(2,1fr)">
         <button data-t="light">밝게</button>
         <button data-t="dark">어둡게</button>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>쓰는 사람</h2>
       <div class="row2">
-        <div><label class="tiny muted">첫 번째</label><input id="s-p0" maxlength="6"></div>
-        <div><label class="tiny muted">두 번째</label><input id="s-p1" maxlength="6"></div>
-      </div>
-      <div class="tiny muted" style="margin-top:8px;line-height:1.6">
-        입력할 때 「누가」 칸에<br>
-        이 이름이 나옵니다.<br>
-        두 폰에서 적은 것도<br>
-        이 이름으로 구분됩니다.
+        <div><label class="tiny muted">첫 번째 사람</label><input id="s-p0" maxlength="6"></div>
+        <div><label class="tiny muted">두 번째 사람</label><input id="s-p1" maxlength="6"></div>
       </div>
     </div>
-
     <div class="card">
-      <h2>분류 (지출)</h2>
+      <details class="help">
+        <summary><h2>분류 (지출)</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
+          그림을 누르면 아이콘을 고릅니다.<br>
+          이름은 눌러서 바로 고칠 수 있습니다.<br>
+          ↑↓ 로 순서를 바꿉니다.<br>
+          옆의 숫자는 그 분류로 적어둔 건수입니다.<br>
+          <b>이름을 이미 있는 분류로 바꾸면 합쳐집니다.</b><br>
+          예를 들어 「배달」을 「식비」로 바꾸면<br>
+          배달로 적어둔 것이 식비로 옮겨집니다.
+        </div>
+      </details>
       <div class="listedit" id="s-cats"></div>
-      <button class="btn" id="s-cat-add">＋ 분류 새로 만들기</button>
-      <div class="tiny muted" style="line-height:1.6;margin-top:9px">
-        그림을 누르면 아이콘을 고릅니다.<br>
-        이름은 눌러서 바로 고칠 수 있습니다.<br>
-        ↑↓ 로 순서를 바꿉니다.<br>
-        옆의 숫자는 그 분류로 적어둔 건수입니다.<br>
-        <b>이름을 이미 있는 분류로 바꾸면 합쳐집니다.</b><br>
-        예를 들어 「배달」을 「식비」로 바꾸면<br>
-        배달로 적어둔 것이 식비로 옮겨집니다.
-      </div>
-      <button class="btn ghost" id="s-cat-reset" style="margin-top:9px">처음 분류로 되돌리기</button>
+      <button class="btn" id="s-cat-add" style="margin-bottom:0">＋ 분류 새로 만들기</button>
+      <details class="fold">
+        <summary>메모로 찾아 분류 바꾸기<i>›</i></summary>
+        <div class="in">
+          <div class="tiny muted" style="line-height:1.6;margin-bottom:10px">
+            같은 것인데 분류가 흩어져 있을 때 씁니다.<br>
+            예를 들어 「배달」로 찾으면<br>
+            식비·여행에 흩어진 배달비를 한 번에 모읍니다.<br>
+            지출만 바뀝니다. 수입은 건드리지 않습니다.
+          </div>
+          <input id="s-find" placeholder="찾을 말 (예: 배달)" maxlength="20">
+          <div id="s-find-res" style="margin-top:10px"></div>
+        </div>
+      </details>
     </div>
-
     <div class="card">
-      <h2>메모로 찾아 분류 바꾸기</h2>
-      <div class="tiny muted" style="line-height:1.6;margin-bottom:10px">
-        같은 것인데 분류가 흩어져 있을 때 씁니다.<br>
-        예를 들어 「배달」로 찾으면<br>
-        식비·여행에 흩어진 배달비를 한 번에 모읍니다.<br>
-        지출만 바뀝니다. 수입은 건드리지 않습니다.
-      </div>
-      <input id="s-find" placeholder="찾을 말 (예: 배달)" maxlength="20">
-      <div id="s-find-res" style="margin-top:10px"></div>
-    </div>
-
-
-    <div class="card">
-      <h2>누구에게 · 무엇을 위해</h2>
+      <details class="help">
+        <summary><h2>누구에게 · 무엇을 위해</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
+          돈이 누구에게 갔는지 적는 칸입니다.<br>
+          시댁·친정처럼 늘려서 쓰시면 됩니다.<br>
+          「누가 적었나」와는 다른 것입니다.<br>
+          안 고르면 「우리」로 들어갑니다.
+        </div>
+      </details>
       <div class="listedit" id="s-targets"></div>
-      <button class="btn" id="s-tgt-add">＋ 대상 새로 만들기</button>
-      <div class="tiny muted" style="line-height:1.6;margin-top:9px">
-        돈이 누구에게 갔는지 적는 칸입니다.<br>
-        시댁·친정처럼 늘려서 쓰시면 됩니다.<br>
-        「누가 적었나」와는 다른 것입니다.<br>
-        안 고르면 「우리」로 들어갑니다.
-      </div>
-      <button class="btn ghost" id="s-tgt-reset" style="margin-top:9px">처음 대상으로 되돌리기</button>
+      <button class="btn" id="s-tgt-add" style="margin-bottom:0">＋ 대상 새로 만들기</button>
     </div>
-
     <div class="card">
-      <h2>결제수단</h2>
-      <div class="tiny muted" style="line-height:1.7">
-        카드와 통장은 <b>살림 탭</b>에서 관리합니다.<br>
-        거기에 등록한 것이 입력 화면에 그대로 나옵니다.<br>
-        그래야 어느 카드로 얼마 썼는지 셀 수 있습니다.
-      </div>
-      <button class="btn" id="s-goto-asset" style="margin:10px 0 0 0">살림 탭으로 가기</button>
-    </div>
-
-    <div class="card">
-      <h2>엑셀로 빼기 · 넣기</h2>
-      <button class="btn" id="s-csv-out">엑셀로 내보내기 (전체 내역)</button>
-      <button class="btn" id="s-csv-in">엑셀에서 가져오기</button>
-      <input type="file" id="s-csvfile" accept=".csv,.txt,text/csv" style="display:none">
-      <div class="tiny muted" style="line-height:1.6">
-        내보낸 파일은 엑셀에서 바로 열립니다.<br>
-        한글도 깨지지 않습니다.<br>
-        가져올 때는 엑셀에서<br>
-        <b>「CSV UTF-8」로 저장</b>한 파일을 골라주세요.<br>
-        다른 가계부 앱에서 뽑은 파일도 됩니다.<br>
-        열 이름이 달라도 직접 맞춥니다.
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>통째로 백업</h2>
+      <details class="help">
+        <summary><h2>백업 · 내보내기</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
+          <b>백업 파일</b>에는 내역·자산·설정·<b>메모 글</b>까지 담깁니다.<br>
+          메모의 사진·녹음은 창고에 있는 것을 씁니다.<br>
+          두 폰 맞추기를 쓰고 있다면<br>
+          새 폰에서는 열쇠만 넣으면 됩니다.<br>
+          백업 파일은 <b>과거로 되돌릴 때</b> 씁니다.<br><br>
+          <b>엑셀 파일</b>은 엑셀에서 바로 열립니다.<br>
+          한글도 깨지지 않습니다.<br>
+          보는 용도이고, 다시 가져올 수는 없습니다.
+        </div>
+      </details>
       <button class="btn" id="s-export">전체 백업 파일 만들기</button>
-      <button class="btn" id="s-import">백업 파일로 되돌리기</button>
+      <button class="btn" id="s-import" style="margin-bottom:0">백업 파일로 되돌리기</button>
       <input type="file" id="s-file" accept=".json,application/json" style="display:none">
-      <div class="tiny muted" style="line-height:1.6">
-        내역·자산·설정·<b>메모 글</b>까지 담깁니다.<br>
-        메모의 사진·녹음은 창고에 있는 것을 씁니다.<br>
-        두 폰 맞추기를 쓰고 있다면<br>
-        새 폰에서는 열쇠만 넣으면 됩니다.<br>
-        백업 파일은 <b>과거로 되돌릴 때</b> 씁니다.
-      </div>
+      <button class="btn" id="s-csv-out" style="margin:10px 0 0 0">엑셀로 내보내기 (전체 내역)</button>
     </div>
-
     <div class="card">
-      <h2>아이폰 홈화면에 넣기</h2>
-      <div class="tiny muted" style="line-height:1.75">
-        사파리에서 이 페이지를 열고<br>
-        아래 <b>공유 버튼(↑)</b>을 누릅니다.<br>
-        메뉴를 내려서<br>
-        <b>「홈 화면에 추가」</b>를 고릅니다.<br>
-        앱처럼 아이콘이 생기고,<br>
-        그 뒤로는 전체화면으로 열립니다.
-      </div>
-      <div class="notice" style="margin:10px 0 0 0">
-        아이폰은 오래 안 쓴 웹앱의<br>
-        저장 내용을 스스로 지울 수 있습니다.<br>
-        홈화면에 넣어두면 훨씬 안전하지만<br>
-        <b>완전히 보장되지는 않습니다.</b><br>
-        두 폰 맞추기를 켜 두면 창고에도 남지만<br>
-        <b>가끔 백업 파일도 만들어 두세요.</b>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>두 폰 맞추기</h2>
-
-      <div id="sy-box-off">
-        <div class="tiny muted" style="line-height:1.6">
+      <details class="help">
+        <summary><h2>두 폰 맞추기</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
           GitHub 저장소를 창고로 씁니다.<br>
           두 폰이 그 창고를 거쳐 맞춰집니다.<br>
-          새로 가입할 것은 없습니다.
+          새로 가입할 것은 없습니다.<br><br>
+          적으면 저절로 올라갑니다.<br>
+          열면 저절로 받아옵니다.<br>
+          인터넷이 없으면 쌓아두고<br>
+          다음에 한꺼번에 올립니다.<br>
+          <b>「지금 맞추기」는 안 눌러도 됩니다.</b><br><br>
+          열쇠는 이 폰 안에만 저장됩니다.<br>
+          백업 파일과 창고에는 들어가지 않습니다.
         </div>
-        <div class="notice" style="margin:10px 0 0 0">
+      </details>
+      <div id="sy-box-off">
+        <div class="notice" style="margin:0">
           <b>먼저 열쇠가 필요합니다</b><br>
           집 PC 에서 만드는 것이 편합니다.<br>
           만드는 순서는 안내 페이지에<br>
@@ -1142,45 +1110,62 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
         <input id="sy-token" type="password" autocomplete="off" placeholder="github_pat_... 또는 ghp_...">
         <label class="tiny muted" style="display:block;margin:9px 0 3px 0">저장소 (비워두면 앱이 찾습니다)</label>
         <input id="sy-repo" autocomplete="off" placeholder="비워두거나  내아이디/저장소이름">
-        <button class="btn" id="sy-on" style="margin-top:9px">연결 켜기</button>
-        <div class="tiny muted" style="line-height:1.6;margin-top:9px">
-          열쇠는 이 폰 안에만 저장됩니다.<br>
-          백업 파일과 창고에는 들어가지 않습니다.
-        </div>
+        <button class="btn" id="sy-on" style="margin:9px 0 0 0">연결 켜기</button>
       </div>
-
       <div id="sy-box-on" style="display:none">
         <div class="tiny" id="sy-state" style="line-height:1.7"></div>
         <button class="btn" id="sy-now" style="margin-top:9px">지금 맞추기</button>
-        <button class="btn ghost" id="sy-disconnect" style="margin-top:7px">연결 끄기</button>
-        <button class="btn dan" id="sy-fix" style="margin-top:7px;display:none">이 폰 내용으로 창고를 새로 쓰기</button>
-        <div class="tiny muted" style="line-height:1.6;margin-top:9px">
-          적으면 저절로 올라갑니다.<br>
-          열면 저절로 받아옵니다.<br>
-          인터넷이 없으면 쌓아두고<br>
-          다음에 한꺼번에 올립니다.<br>
-          <b>이 단추는 안 눌러도 됩니다.</b>
+        <button class="btn ghost" id="sy-disconnect" style="margin:7px 0 0 0">연결 끄기</button>
+        <button class="btn dan" id="sy-fix" style="margin:7px 0 0 0;display:none">이 폰 내용으로 창고를 새로 쓰기</button>
+      </div>
+      <details class="fold">
+        <summary>저장 공간<i>›</i></summary>
+        <div class="in" id="s-store"></div>
+      </details>
+      <details class="fold">
+        <summary>이 폰에서 지우기<i>›</i></summary>
+        <div class="in">
+          <div class="tiny muted" style="line-height:1.6;margin-bottom:10px">
+            이 폰에 있는 가계부·메모·사진·열쇠를 지웁니다.<br>
+            창고와 상대 폰은 그대로입니다.<br>
+            폰을 바꾸거나 넘길 때 씁니다.
+          </div>
+          <button class="btn dan" id="s-wipe" style="margin-bottom:0">이 폰에서 지우기</button>
         </div>
-      </div>
+      </details>
     </div>
-
-    <!-- 🆕 2026-12-11 — 얼마나 찼나. 숫자를 늘어놓으면 알아보기 어렵다는 사용자 의견으로
-         막대 하나 + 「넉넉함 / 절반 넘음 / 거의 참」 한 마디로 보여 준다. 채우는 곳: drawStore() -->
     <div class="card">
-      <h2>저장 공간</h2>
-      <div id="s-store"></div>
+      <details class="help">
+        <summary><h2>도움말</h2><span class="q">?</span></summary>
+        <div class="tiny muted">
+          「처음 준비」는 통장·카드·매달 오가는 돈을<br>
+          순서대로 등록하는 안내입니다.<br>
+          둘이 앉아서 한 번만 하면 됩니다.
+        </div>
+      </details>
+      <button class="btn" id="s-guide" style="margin-bottom:0">처음 준비 열기</button>
+      <details class="fold">
+        <summary>아이폰 홈화면에 넣기<i>›</i></summary>
+        <div class="in">
+          <div class="tiny muted" style="line-height:1.75">
+            사파리에서 이 페이지를 열고<br>
+            아래 <b>공유 버튼(↑)</b>을 누릅니다.<br>
+            메뉴를 내려서<br>
+            <b>「홈 화면에 추가」</b>를 고릅니다.<br>
+            앱처럼 아이콘이 생기고,<br>
+            그 뒤로는 전체화면으로 열립니다.
+          </div>
+          <div class="notice" style="margin:10px 0 0 0">
+            아이폰은 오래 안 쓴 웹앱의<br>
+            저장 내용을 스스로 지울 수 있습니다.<br>
+            홈화면에 넣어두면 훨씬 안전하지만<br>
+            <b>완전히 보장되지는 않습니다.</b><br>
+            두 폰 맞추기를 켜 두면 창고에도 남지만<br>
+            <b>가끔 백업 파일도 만들어 두세요.</b>
+          </div>
+        </div>
+      </details>
     </div>
-
-    <div class="card">
-      <h2>정리</h2>
-      <button class="btn dan" id="s-wipe">이 폰에서 지우기</button>
-      <div class="tiny muted" style="line-height:1.6">
-        이 폰에 있는 가계부·메모·사진·열쇠를 지웁니다.<br>
-        창고와 상대 폰은 그대로입니다.<br>
-        폰을 바꾸거나 넘길 때 씁니다.
-      </div>
-    </div>
-
     <div class="tiny muted" style="text-align:center;padding:6px 0 4px 0" id="s-ver"></div>
   </section>
 
@@ -1367,19 +1352,6 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
   <div class="sh-body" id="as-body"></div>
   <div class="sh-pad" style="padding:12px 14px">
     <button class="btn pri" id="as-save" style="margin:0">저장</button>
-  </div>
-</div>
-
-<!-- ══════════ 엑셀 열 맞추기 시트 ══════════ -->
-<div id="msheet" style="position:fixed;inset:0;z-index:62;background:var(--bg);display:none;flex-direction:column">
-  <div class="sh-head">
-    <button id="ms-cancel">취소</button>
-    <div class="ttl">엑셀 열 맞추기</div>
-    <span style="width:32px"></span>
-  </div>
-  <div class="sh-body" id="ms-body"></div>
-  <div class="sh-pad" style="padding:12px 14px">
-    <button class="btn pri" id="ms-go" style="margin:0">가져오기</button>
   </div>
 </div>
 
@@ -1597,12 +1569,6 @@ function cloneList(list){
 }
 function normalize(){
   if(!DB.people) DB.people=['남편','아내'];
-  /* 처음엔 「나/아내」였는데 둘이 같이 쓰는 앱이라 「남편/아내」가 맞다.
-     손대지 않은 기본값일 때만 바꾼다 — 일부러 「나」로 두신 분의 이름은 안 건드린다. */
-  if(DB.people[0]==='나' && DB.people[1]==='아내') DB.people[0]='남편';
-  if(DB.targets) DB.targets.forEach(function(t){
-    if(t.n==='나' && !DB.tx.some(function(x){ return x.target==='나'; })) t.n='남편';
-  });
   if(!DB.cats||!DB.cats.length) DB.cats=cloneList(DEFAULT_CATS);
   if(!DB.targets||!DB.targets.length) DB.targets=cloneList(DEFAULT_TARGETS);
   if(!DB.tx) DB.tx=[];
@@ -1734,7 +1700,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 09:31';
+var APP_TOUCHED = '12-30 10:53';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -3215,7 +3181,6 @@ function renderHome(){
   var fn=$('#h-fixnote');
   if(!fix && !vari) fn.innerHTML='';
   else if(!fix) fn.innerHTML='<b>고정비가 0원</b>입니다.<br>'
-                           + '엑셀에서 가져온 기록은<br>전부 「변동비」로 잡힙니다.<br>'
                            + '보험·공과금처럼 매달 같은 것은<br>「반복」에 등록하면 갈립니다.';
   /* 🚨 2026-09-01 — 「고정비는 어차피 나갈 돈입니다…」 두 줄을 뺐다.
      한 번 읽으면 끝나는 설명이라 매달 똑같이 자리만 차지했다(사용자 지적으로 실측:
@@ -3260,7 +3225,7 @@ function renderHome(){
   renderUpcoming(ym);
 
   /* 이번 달에 아무것도 없으면 홈이 통째로 0원이 된다.
-     가져오기로 옛날 기록만 들어온 경우가 그렇다 — 어디에 있는지 알려준다. */
+     옛날 기록만 있는 경우가 그렇다 — 어디에 있는지 알려준다. */
   var thisMonthN=0, lastYM='';
   liveTx().forEach(function(t){
     if(ymOf(t.date)===ym) thisMonthN++;
@@ -3282,11 +3247,9 @@ function renderHome(){
     eb.style.display='none';
   }
 
-  /* 순자산과 「이번 달 앞으로」는 지금 시점의 값이라 지난 달에는 뜻이 없다 */
+  /* 「이번 달 앞으로」는 지금 시점의 값이라 지난 달에는 뜻이 없다 */
   var upCard=$('#h-up');
   if(!isNow && upCard) upCard.style.display='none';
-  var nwCard=$('#h-networth') ? $('#h-networth').parentNode : null;
-  if(nwCard) nwCard.style.display = isNow ? '' : 'none';
 
   /* 앱이 대신 못 적는 것 중 아직 안 적은 것.
      둘 다 여기 온다 — ①금액을 모르는 것 ②내가 손으로 옮겨야 하는 것 */
@@ -5404,7 +5367,7 @@ function commitTx(keepOpen){
     }
     if(!(draft.memo||'').trim()){
       /* 그냥 막기만 하면 왜 저장이 안 되는지 모른 채 헤맨다.
-         특히 메모 없이 들어온 옛 기록(가져오기·반복)을 고칠 때 그렇다.
+         특히 메모 없이 들어온 옛 기록(예전에 엑셀로 가져온 것·반복)을 고칠 때 그렇다.
          그래서 메모 칸까지 끌어다 놓고 커서를 넣어준다. */
       toast('무엇에 썼는지 적어주세요');
       focusMemo();
@@ -5761,7 +5724,6 @@ function monthFlow(assetId, ym){
 }
 $('#a-add').onclick=function(){ openAsset(null); };
 $('#a-rule').onclick=function(){ openRules(); };
-$('#s-goto-asset').onclick=function(){ go('asset'); };
 
 /* ============================================================================
    9-2. 모으는 목표 — 「지금 속도면 되나」
@@ -7137,23 +7099,10 @@ function newListItem(which){
 $('#s-cat-add').onclick=function(){ newListItem('cat'); };
 $('#s-tgt-add').onclick=function(){ newListItem('target'); };
 
-/* 처음 상태로 되돌리기 — 늘려 쓰다 엉킨 목록을 한 번에 정리하는 길.
-   이미 적어둔 내역의 이름은 건드리지 않으므로 지난 기록은 그대로 남는다. */
-function resetList(which){
-  var isCat=(which==='cat');
-  var def = isCat ? DEFAULT_CATS : DEFAULT_TARGETS;
-  if(!confirm((isCat?'분류':'대상')+' 목록을 처음 상태로 되돌릴까요?\n\n'
-    + '직접 만든 것은 목록에서 빠집니다.\n'
-    + '이미 적어둔 내역은 그대로 남습니다.')) return;
-  if(isCat) DB.cats=cloneList(def); else DB.targets=cloneList(def);
-  save(); renderSet(); toast('되돌렸습니다');
-}
 $('#s-find').oninput=function(){ drawFind(); };
-$('#s-cat-reset').onclick=function(){ resetList('cat'); };
-$('#s-tgt-reset').onclick=function(){ resetList('target'); };
 
 /* ============================================================================
-   14. 엑셀(CSV) 내보내기·가져오기
+   14. 엑셀(CSV) 내보내기
       엑셀이 한글을 깨뜨리지 않도록 파일 맨 앞에 BOM 이라는 표식을 붙인다.
    ============================================================================ */
 var CSV_HEAD=['날짜','구분','금액','분류','결제수단','메모','사용자','대상'];
@@ -7186,463 +7135,6 @@ $('#s-csv-out').onclick=function(){
   downloadFile('가계부_'+todayStr().replace(/-/g,'')+'.csv', buildCSV(), 'text/csv', true);
   toast('엑셀 파일을 내려받았습니다');
 };
-function parseCSV(text){
-  if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
-  var rows=[], row=[], cur='', q=false, i, ch;
-  for(i=0;i<text.length;i++){
-    ch=text[i];
-    if(q){
-      if(ch==='"'){ if(text[i+1]==='"'){ cur+='"'; i++; } else q=false; }
-      else cur+=ch;
-    }else{
-      if(ch==='"') q=true;
-      else if(ch===','){ row.push(cur); cur=''; }
-      else if(ch==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
-      else if(ch==='\r'){ }
-      else cur+=ch;
-    }
-  }
-  if(cur!==''||row.length){ row.push(cur); rows.push(row); }
-  return rows.filter(function(r){ return r.some(function(c){ return String(c).trim()!==''; }); });
-}
-function parseAmount(v){
-  if(v==null) return {n:0,neg:false};
-  var s=String(v).trim();
-  var neg=/^-/.test(s)||/^\(.*\)$/.test(s);
-  s=s.replace(/[^0-9.]/g,'');
-  var n=parseFloat(s);
-  if(!isFinite(n)) n=0;
-  return { n:Math.round(Math.abs(n)), neg:neg };
-}
-function parseDate(v){
-  var s=String(v==null?'':v).trim(), m;
-  m=s.match(/(\d{4})\D{0,2}(\d{1,2})\D{0,2}(\d{1,2})/);
-  if(m) return m[1]+'-'+pad2(+m[2])+'-'+pad2(+m[3]);
-  m=s.match(/^(\d{1,2})\D(\d{1,2})\D(\d{4})/);
-  if(m) return m[3]+'-'+pad2(+m[1])+'-'+pad2(+m[2]);
-  return null;
-}
-var TARGETS=[
-  {k:'date',  label:'날짜',    need:true,  hint:['날짜','일자','date','거래일','사용일','일시']},
-  {k:'amount',label:'금액',    need:true,  hint:['금액','amount','가격','비용','money','원']},
-  {k:'type',  label:'구분',    need:false, hint:['입금/출금','입출금','입금','출금','구분','타입','type','수입지출','내역구분']},
-  {k:'cat',   label:'분류',    need:false, hint:['카테고리','분류','category','항목','대분류']},
-  {k:'pay',   label:'결제수단',need:false, hint:['지불','결제','수단','방식','자산','카드','계좌','pay','method','asset']},
-  {k:'memo',  label:'메모',    need:false, hint:['메모','내용','비고','설명','memo','note','상호','가맹점','title']},
-  {k:'who',   label:'사용자',  need:false, hint:['입력자','사용자','작성자','이름','user','member','who','멤버']},
-  /* BuBoo 의 「주체」 열이 여기로 온다. 예전엔 쓸 곳이 없어 버렸는데,
-     사용자가 실제로 누르던 칸(우리/개인)이라 「대상」으로 살린다. */
-  {k:'target',label:'대상',    need:false, hint:['주체','대상','목적','누구','누구에게','for']}
-];
-var csvHead=[], csvRows=[], mapDraft={}, mapFallback='expense';
-/* 파일에 적힌 사람 이름(예: 「뿡공주」)이 우리 앱의 누구인지 이어주는 표.
-   이름이 앱과 다를 수 있어서 자동으로 맞추지 않고 사람이 고르게 한다. */
-var whoMap={};
-function whoValues(){
-  if(mapDraft.who==null || mapDraft.who<0) return [];
-  var seen={}, out=[];
-  csvRows.forEach(function(r){
-    var v=String(r[mapDraft.who]==null?'':r[mapDraft.who]).trim();
-    if(v && !seen[v]){ seen[v]=1; out.push(v); }
-  });
-  return out;
-}
-function syncWhoMap(){
-  var vals=whoValues(), fresh={};
-  vals.forEach(function(v){
-    if(whoMap[v]===0||whoMap[v]===1){ fresh[v]=whoMap[v]; return; }
-    /* 앱에 적어둔 이름과 글자가 겹칠 때만 미리 골라둔다.
-       🚨 안 겹치면 「아무것도 안 고른 상태」로 둔다(-1).
-          예전에는 첫 번째 사람으로 찍어뒀는데, 화면에는 버튼이 켜진 것처럼 보여서
-          사용자가 이미 골라진 줄 알고 넘어갔고 153건이 통째로 한 사람이 됐다. */
-    if(DB.people[1] && (v.indexOf(DB.people[1])>=0 || DB.people[1].indexOf(v)>=0)) fresh[v]=1;
-    else if(DB.people[0] && (v.indexOf(DB.people[0])>=0 || DB.people[0].indexOf(v)>=0)) fresh[v]=0;
-    else fresh[v]=-1;
-  });
-  whoMap=fresh;
-}
-/* 아직 안 고른 이름들 */
-function whoUnset(){
-  return whoValues().filter(function(v){ return whoMap[v]!==0 && whoMap[v]!==1; });
-}
-/* 파일에 적힌 결제수단 이름(예: 「○○카드(△△은행)」)을 우리 앱의 무엇으로 넣을지 이어주는 표.
-   규칙은 하나다 — **이름이 같으면 같은 것.**
-   두 값을 같은 이름으로 적으면 하나로 합쳐지고,
-   이미 등록해 둔 카드·통장과 이름이 같으면 새로 만들지 않고 거기에 붙는다. */
-var payMap={};
-function payValues(){
-  if(mapDraft.pay==null || mapDraft.pay<0) return [];
-  var seen={}, out=[];
-  csvRows.forEach(function(r){
-    var v=String(r[mapDraft.pay]==null?'':r[mapDraft.pay]).trim();
-    if(v && !seen[v]){ seen[v]=1; out.push(v); }
-  });
-  return out;
-}
-/* 「카카오뱅크」와 「카뱅」처럼 한쪽이 다른 쪽에 들어 있으면 같은 것으로 본다.
-   맞는 통장이 없으면 빈 값을 돌려준다 — 억지로 갖다 붙이지 않는다. */
-function normName(x){ return String(x||'').replace(/[\s은행뱅크지점]/g,''); }
-function bankLike(word){
-  var list=liveAssets().filter(function(a){ return a.kind==='bank'; });
-  var w=normName(word); if(!w) return '';
-  var i, n;
-  for(i=0;i<list.length;i++){
-    n=normName(list[i].name);
-    if(n && (n.indexOf(w)>=0 || w.indexOf(n)>=0)) return list[i].name;
-  }
-  return '';
-}
-function guessPay(v){
-  /* 이미 등록해 둔 것과 이름이 같으면 그대로 따른다 */
-  var same=liveAssets().filter(function(a){ return KIND_PAY[a.kind] && a.name===v; })[0];
-  if(same) return { name:v, kind:same.kind, link:(same.linkId?assetName(same.linkId):'') };
-
-  var kind = /현금|cash/i.test(v) ? 'cash'
-           : /카드|card/i.test(v) ? 'card'
-           : /은행|뱅크|통장|계좌|이체|bank/i.test(v) ? 'bank'
-           : 'card';
-  var name=v, link='';
-  if(kind==='card'){
-    var m=v.match(/^(.*?)\s*[(（]([^)）]+)[)）]\s*$/);
-    if(m){
-      var found=bankLike(m[2]);
-      /* 괄호 안이 등록된 통장과 겹칠 때만 이름을 줄인다 */
-      if(found && m[1].trim()){ name=m[1].trim(); link=found; }
-    }
-  }
-  return { name:name, kind:kind, link:link };
-}
-function syncPayMap(){
-  var vals=payValues(), fresh={};
-  vals.forEach(function(v){
-    fresh[v] = payMap[v] ? payMap[v] : guessPay(v);
-  });
-  payMap=fresh;
-  /* 2차 — 괄호 안 통장이 「이번 파일 안에」 들어 있는 경우.
-     통장을 미리 등록하지 않고 한꺼번에 가져올 때가 이 경우다.
-     사람이 한 번이라도 손댄 줄은 건드리지 않는다. */
-  var bn=bankChoices();
-  vals.forEach(function(v){
-    var m=payMap[v];
-    if(!m || m.touched) return;
-    if(m.kind!=='card' || m.link || m.name!==v) return;
-    var mm=v.match(/^(.*?)\s*[(（]([^)）]+)[)）]\s*$/);
-    if(!mm || !mm[1].trim()) return;
-    var w=normName(mm[2]); if(!w) return;
-    var i, n;
-    for(i=0;i<bn.length;i++){
-      n=normName(bn[i]);
-      if(n && (n.indexOf(w)>=0 || w.indexOf(n)>=0)){ m.name=mm[1].trim(); m.link=bn[i]; return; }
-    }
-  });
-}
-/* 카드의 「빠지는 통장」으로 고를 수 있는 것 =
-   이미 등록된 통장 + 이번 가져오기에서 통장으로 정한 것 */
-function bankChoices(){
-  var out=[], seen={};
-  liveAssets().forEach(function(a){
-    if(a.kind==='bank' && a.name && !seen[a.name]){ seen[a.name]=1; out.push(a.name); }
-  });
-  payValues().forEach(function(v){
-    var m=payMap[v]; if(!m || m.kind!=='bank') return;
-    var nm=(m.name||v);
-    if(nm && !seen[nm]){ seen[nm]=1; out.push(nm); }
-  });
-  return out;
-}
-function guessCol(hints){
-  var i,j,h;
-  for(i=0;i<csvHead.length;i++){
-    h=String(csvHead[i]).toLowerCase().replace(/\s/g,'');
-    for(j=0;j<hints.length;j++) if(h.indexOf(hints[j].toLowerCase())>=0) return i;
-  }
-  return -1;
-}
-$('#s-csv-in').onclick=function(){ $('#s-csvfile').click(); };
-$('#s-csvfile').onchange=function(){
-  var f=this.files[0]; this.value=''; if(!f) return;
-  var rd=new FileReader();
-  rd.onload=function(){
-    var rows;
-    try{ rows=parseCSV(String(rd.result)); }catch(e){ rows=[]; }
-    if(rows.length<2){ alert('읽을 내용이 없습니다.\n엑셀에서 「CSV UTF-8」로 저장한 파일인지 확인해 주세요.'); return; }
-    csvHead=rows[0].map(function(x){ return String(x).trim(); });
-    csvRows=rows.slice(1);
-    mapDraft={}; mapFallback='expense'; payMap={};
-    TARGETS.forEach(function(t){ mapDraft[t.k]=guessCol(t.hint); });
-    drawMap();
-    $('#msheet').style.display='flex';
-    document.body.style.overflow='hidden';
-  };
-  rd.readAsText(f,'utf-8');
-};
-$('#ms-cancel').onclick=function(){ $('#msheet').style.display='none'; document.body.style.overflow=''; };
-function drawMap(){
-  var b=$('#ms-body'); b.innerHTML='';
-  b.appendChild(el('div','notice',
-    '읽어들인 줄: <b>'+csvRows.length+'줄</b><br>우리 앱의 어떤 항목이<br>파일의 어느 열인지만 골라주세요.<br>대부분 자동으로 맞춰져 있습니다.<br>틀린 것만 고치면 됩니다.'));
-  TARGETS.forEach(function(t){
-    b.appendChild(fldLabel(t.label+(t.need?' (꼭 필요)':' (없어도 됩니다)')));
-    var sel=el('select');
-    var o0=el('option',null,'— 없음 —'); o0.value='-1'; sel.appendChild(o0);
-    csvHead.forEach(function(h,i){
-      var o=el('option',null,(h||('열'+(i+1)))); o.value=String(i);
-      if(mapDraft[t.k]===i) o.selected=true;
-      sel.appendChild(o);
-    });
-    sel.onchange=function(){ mapDraft[t.k]=parseInt(sel.value,10); drawMap(); };
-    b.appendChild(sel);
-    b.appendChild(el('div','fld'));
-  });
-  syncWhoMap();
-  var wv=whoValues();
-  if(wv.length){
-    b.appendChild(fldLabel('파일 속 사람을 우리 앱의 누구로 넣을까요'));
-    if(whoUnset().length){
-      b.appendChild(el('div','notice',
-        '<b>아직 안 고른 이름이 '+whoUnset().length+'개 있습니다.</b><br>'
-      + '파일에 적힌 이름이 앱의 이름과<br>달라서 자동으로 못 맞췄습니다.<br>'
-      + '전부 고르기 전에는<br>가져올 수 없습니다.'));
-    }
-    wv.forEach(function(v){
-      var unset=(whoMap[v]!==0 && whoMap[v]!==1);
-      var row=el('div'); row.style.marginBottom='9px';
-      row.appendChild(el('div','tiny muted',
-        '파일에 적힌 이름 : <b>'+v+'</b>'
-      + (unset ? ' <b style="color:var(--minus)">· 아직 안 골랐습니다</b>' : '')));
-      var seg=el('div','seg'); seg.style.gridTemplateColumns='repeat(2,1fr)'; seg.style.marginTop='6px';
-      [0,1].forEach(function(i){
-        var btn=el('button', whoMap[v]===i?'on':'', DB.people[i]||('사람'+(i+1)));
-        btn.onclick=function(){ whoMap[v]=i; drawMap(); };
-        seg.appendChild(btn);
-      });
-      row.appendChild(seg);
-      b.appendChild(row);
-    });
-    b.appendChild(el('div','fld'));
-  }
-  syncPayMap();
-  var pv2=payValues();
-  if(pv2.length){
-    b.appendChild(fldLabel('파일 속 결제수단을 우리 앱의 무엇으로 넣을까요'));
-    b.appendChild(el('div','notice',
-      '이름을 똑같이 적으면<br>하나로 합쳐집니다.<br>'
-    + '이미 등록해 둔 카드·통장과<br>이름이 같으면 거기에 붙습니다.<br>'
-    + '빠지는 통장은 몰라도 됩니다.<br>나중에 채우면<br>지난 것까지 함께 반영됩니다.<br><br>'
-    + '<b>여기서 새로 생긴 통장은<br>기준 금액이 0원입니다.</b><br>'
-    + '살림 탭에서 지금 잔액을<br>한 번 적어주세요.'));
-    pv2.forEach(function(v){
-      var m=payMap[v];
-      var box=el('div','card'); box.style.padding='14px 16px';
-      box.appendChild(el('div','tiny muted','파일에 적힌 이름 : <b>'+v+'</b>'));
-
-      var nmi=el('input'); nmi.value=m.name; nmi.maxLength=14;
-      nmi.style.marginTop='7px';
-      nmi.oninput=function(){ m.name=nmi.value; m.touched=true; };
-      nmi.onchange=function(){ m.name=nmi.value.trim()||v; m.touched=true; drawMap(); };
-      box.appendChild(nmi);
-
-      var seg=el('div','seg');
-      seg.style.gridTemplateColumns='repeat(3,1fr)';
-      seg.style.margin='9px 0 0 0';
-      [['card','카드'],['bank','통장'],['cash','현금']].forEach(function(pr){
-        var btn=el('button', m.kind===pr[0]?'on':'', pr[1]);
-        btn.onclick=function(){ m.kind=pr[0]; if(pr[0]!=='card') m.link=''; m.touched=true; drawMap(); };
-        seg.appendChild(btn);
-      });
-      box.appendChild(seg);
-
-      if(m.kind==='card'){
-        var lab=el('div','tiny muted','이 카드값이 빠지는 통장');
-        lab.style.margin='11px 0 6px 0';
-        box.appendChild(lab);
-        var ch=el('div','chips');
-        var later=el('button', m.link?'':'on', '나중에');
-        later.onclick=function(){ m.link=''; m.touched=true; drawMap(); };
-        ch.appendChild(later);
-        bankChoices().forEach(function(nm){
-          var btn=el('button', m.link===nm?'on':'', nm);
-          btn.onclick=function(){ m.link=nm; m.touched=true; drawMap(); };
-          ch.appendChild(btn);
-        });
-        box.appendChild(ch);
-      }
-      b.appendChild(box);
-    });
-    b.appendChild(el('div','fld'));
-  }
-  if(mapDraft.type<0){
-    b.appendChild(fldLabel('구분 열이 없을 때 — 전부 무엇으로 넣을까요'));
-    var seg=el('div','seg'); seg.style.gridTemplateColumns='repeat(3,1fr)';
-    [['expense','전부 지출'],['income','전부 수입'],['sign','음수면 지출']].forEach(function(p){
-      var btn=el('button', mapFallback===p[0]?'on':'', p[1]);
-      btn.onclick=function(){ mapFallback=p[0]; drawMap(); };
-      seg.appendChild(btn);
-    });
-    b.appendChild(seg);
-  }
-  b.appendChild(fldLabel('이렇게 들어갑니다 (앞의 3줄)'));
-  var pv=el('div','card'); pv.style.padding='2px 18px';
-  var ok=0, shown=0, i;
-  for(i=0;i<csvRows.length;i++){
-    var r=rowToTx(csvRows[i]);
-    if(!r) continue;
-    ok++;
-    if(shown<3){
-      shown++;
-      var ln=el('div','tx-line'); ln.style.cursor='default';
-      ln.appendChild(el('div','emo', catOf(r.cat).e));
-      var mid=el('div','mid');
-      mid.appendChild(el('div','t1', r.memo||r.cat));
-      mid.appendChild(el('div','t2', r.date+' · '+(r.payName||'-')+' · '+(DB.people[r.who]||'-')));
-      ln.appendChild(mid);
-      var am=el('div','amt num',(r.type==='income'?'+':'−')+won(r.amount));
-      am.style.color=r.type==='income'?'var(--plus)':'var(--minus)';
-      ln.appendChild(am);
-      pv.appendChild(ln);
-    }
-  }
-  if(!shown) pv.appendChild(el('div','empty','아직 읽을 수 있는 줄이 없습니다.<br>날짜와 금액 열을 골라주세요.'));
-  b.appendChild(pv);
-  b.appendChild(el('div','tiny muted','읽을 수 있는 줄 <b>'+ok+'</b>개 / 전체 '+csvRows.length+'줄'));
-  b.appendChild(el('div',null,'<div style="height:12px"></div>'));
-}
-function rowToTx(r){
-  var di=mapDraft.date, ai=mapDraft.amount;
-  if(di<0||ai<0) return null;
-  var date=parseDate(r[di]), amt=parseAmount(r[ai]);
-  if(!date||!amt.n) return null;
-  var type='expense';
-  if(mapDraft.type>=0){
-    var tv=String(r[mapDraft.type]||'');
-    /* 「지출」·「출금」이 먼저다. 「입금/출금」처럼 두 글자가 다 든 머리글이 아니라
-       칸에 적힌 값을 보는 것이므로, 지출 쪽을 먼저 걸러야 안전하다. */
-    type = /지출|출금|expense|사용/i.test(tv) ? 'expense'
-         : /수입|입금|income|\+|플러스|받|급여/i.test(tv) ? 'income'
-         : 'expense';
-  }else if(mapFallback==='income') type='income';
-  else if(mapFallback==='sign') type = amt.neg ? 'expense' : 'income';
-
-  var cat = mapDraft.cat>=0 ? String(r[mapDraft.cat]||'').trim() : '';
-  if(!cat) cat='기타';
-  var payName = mapDraft.pay>=0 ? String(r[mapDraft.pay]||'').trim() : '';
-  var memo = mapDraft.memo>=0 ? String(r[mapDraft.memo]||'').trim() : '';
-  var who=0;
-  if(mapDraft.who>=0){
-    var wname=String(r[mapDraft.who]||'').trim();
-    if(whoMap[wname]===1) who=1;
-    else if(whoMap[wname]===0) who=0;
-    else if(wname && DB.people[1] && wname.indexOf(DB.people[1])>=0) who=1;
-  }
-  /* 파일에 「주체」 같은 열이 있으면 그 글자를 그대로 대상으로 쓴다.
-     우리 목록에 없는 이름이면 목록에 새로 넣는다 — 멋대로 버리지 않는다. */
-  var target = mapDraft.target>=0 ? String(r[mapDraft.target]||'').trim() : '';
-  if(!target) target=DEF_TARGET;
-  return { date:date, type:type, amount:amt.n, cat:cat, payName:payName,
-           memo:memo, who:who, target:target };
-}
-/* 「이미 있는 것」을 가리는 열쇠.
-   예전에는 날짜·종류·금액·분류·메모만 봤는데, 실제 파일에서 이런 것들이 지워졌다.
-     · 같은 날 같은 금액을 **시댁과 처가댁에 각각** 낸 것  → 대상이 다르다
-     · 같은 계약금을 **현금과 통장으로 나눠** 낸 것        → 결제수단이 다르다
-   그래서 대상·누가·결제수단·들어온 통장까지 열쇠에 넣는다. */
-function dupKey(t){
-  return t.date+'|'+t.type+'|'+t.amount+'|'+t.cat+'|'+(t.memo||'')
-       +'|'+(t.target||DEF_TARGET)+'|'+(t.who===1?1:0)
-       +'|'+(t.payId?assetName(t.payId):'')
-       +'|'+(t.toId ?assetName(t.toId ):'');
-}
-$('#ms-go').onclick=function(){
-  /* 사람을 안 고른 채로 넣으면 통째로 한 사람이 된다 — 아예 막는다 */
-  if(mapDraft.who>=0 && whoUnset().length){
-    alert('아직 누구인지 안 고른 이름이 있습니다.\n\n'
-        + whoUnset().join(', ') + '\n\n'
-        + '전부 고른 뒤에 가져와 주세요.\n'
-        + '안 고르고 넣으면 한 사람 것으로 몰립니다.');
-    return;
-  }
-  if(mapDraft.date<0||mapDraft.amount<0){ toast('날짜와 금액 열은 꼭 골라야 합니다'); return; }
-  /* 열쇠가 똑같은 줄이 파일에 두 번 나올 수 있다(같은 날 같은 것을 두 번 낸 경우).
-     예전에는 「있으면 무조건 건너뛰기」라 두 번째가 통째로 사라졌다.
-     그래서 **앱에 이미 있는 개수만큼만** 건너뛴다. */
-  var seen={}, i;
-  liveTx().forEach(function(t){ var k=dupKey(t); seen[k]=(seen[k]||0)+1; });
-  /* 맞추기 표대로 카드·통장을 만들거나 이미 있는 것에 붙인다.
-     카드가 결제통장을 가리켜야 하므로 통장·현금을 먼저 만든다. */
-  var madeCount=0, madeBanks=0;
-  var payIds=(function(){
-    var byName={};
-    liveAssets().forEach(function(a){ if(KIND_PAY[a.kind] && a.name) byName[a.name]=a; });
-    function ensure(nm, kind){
-      if(byName[nm]) return byName[nm];
-      var na={ id:uid(), kind:kind, name:nm, who:2, linkId:'',
-               updated:Date.now(), deleted:false };
-      DB.assets.push(na); byName[nm]=na; madeCount++;
-      if(kind==='bank') madeBanks++;
-      return na;
-    }
-    var vals=payValues(), out={};
-    vals.forEach(function(v){
-      var m=payMap[v]; if(!m || m.kind==='card') return;
-      ensure(m.name||v, m.kind);
-    });
-    vals.forEach(function(v){
-      var m=payMap[v]; if(!m || m.kind!=='card') return;
-      var a=ensure(m.name||v,'card');
-      /* 이미 정해둔 결제통장은 덮어쓰지 않는다 */
-      if(m.link && !a.linkId){
-        var bk=byName[m.link] || ensure(m.link,'bank');
-        if(bk.kind==='bank'){ a.linkId=bk.id; a.updated=Date.now(); }
-      }
-    });
-    vals.forEach(function(v){
-      var m=payMap[v], nm=(m&&m.name)||v;
-      if(byName[nm]) out[v]=byName[nm].id;
-    });
-    return out;
-  })();
-  var added=0, skipped=0, bad=0, newCats={}, newTargets={};
-  for(i=0;i<csvRows.length;i++){
-    var r=rowToTx(csvRows[i]);
-    if(!r){ bad++; continue; }
-    var pid = r.payName ? (payIds[r.payName]||'') : '';
-    var pAs = pid ? assetById(pid) : null;
-    /* 결제수단을 맞춘 뒤라야 열쇠가 기존 거래와 같은 기준이 된다 */
-    var k=dupKey({ date:r.date, type:r.type, amount:r.amount, cat:r.cat, memo:r.memo,
-                   target:r.target, who:r.who,
-                   payId:(r.type==='expense'? pid : ''),
-                   toId:(r.type==='income' && pAs && pAs.kind==='bank' ? pid : '') });
-    if(seen[k]>0){ seen[k]--; skipped++; continue; }
-    /* 수입은 「어느 통장으로 들어왔나」로 넣는다 — 통장으로 맞춘 것일 때만. */
-    DB.tx.push({ id:uid(), ts:Date.now()+i, date:r.date, type:r.type, amount:r.amount,
-                 cat:r.cat,
-                 payId:(r.type==='expense'? pid : ''),
-                 toId:(r.type==='income' && pAs && pAs.kind==='bank' ? pid : ''),
-                 fromId:'', memo:r.memo, who:r.who, target:r.target,
-                 updated:Date.now(), deleted:false });
-    added++;
-    if(r.type==='expense') newCats[r.cat]=1;
-    if(r.target) newTargets[r.target]=1;
-  }
-  Object.keys(newCats).forEach(function(nm){
-    if(nm && !DB.cats.some(function(c){ return c.n===nm; })) DB.cats.push({e:'📦', n:nm});
-  });
-  Object.keys(newTargets).forEach(function(nm){
-    if(nm && !DB.targets.some(function(c){ return c.n===nm; })) DB.targets.push({e:'🙂', n:nm});
-  });
-  save();
-  $('#msheet').style.display='none'; document.body.style.overflow='';
-  alert('가져오기 결과\n\n'
-      + '새로 넣은 것 : '+added+'건\n'
-      + '이미 있어 건너뜀 : '+skipped+'건\n'
-      + '날짜·금액을 못 읽음 : '+bad+'건\n'
-      + '새로 만든 카드·통장 : '+madeCount+'개'
-      + (madeBanks ? '\n\n새로 만든 통장 '+madeBanks+'개는\n'
-                   + '기준 금액이 0원입니다.\n'
-                   + '살림 탭에서 지금 잔액을 적어주세요.' : ''));
-  go('home');
-};
-
 
 /* ============================================================================
    9. 일정 — 달력 위에 기념일·약속을 얹는다.
@@ -8198,7 +7690,7 @@ $('#c-next').onclick = function(){
 
 /* 홈에 띄우는 「다가오는 일정」.
    일정 탭을 따로 안 열어도 눈에 들어오게 하려는 것.
-   오늘부터 14일 안에 오는 것만. 없으면 **칸 자체를 안 만든다**(빈 상자 금지).
+   오늘부터 days 일 안에 오는 것만.
    🚨 음력은 표에 없는 해면 빈 목록이 오므로 저절로 빠진다 —
       모르는 날짜를 지어내서 띄우지 않는다.
    음력은 한 해에 두 번 올 수 있어서(음력 11·12월) evDatesIn 으로 전부 본다. */
@@ -8229,33 +7721,6 @@ function comingEvents(days){
   });
   out.sort(function(a,b){ return a.gap - b.gap; });
   return out;
-}
-function renderComingEvents(){
-  var c = $('#h-events');
-  c.innerHTML = ''; c.style.display = 'none';
-  var list = comingEvents(14);
-  if(!list.length) return;
-  c.style.display = '';
-  c.appendChild(el('h2', null, '다가오는 일정'));
-  list.forEach(function(x){
-    var row = el('button', 'ev-row');
-    row.style.marginBottom = '8px';
-    var dot = el('i', 'dot');
-    dot.style.background = evColor(x.e);
-    row.appendChild(dot);
-    var box = el('div'); box.style.flex = '1';
-    box.appendChild(el('div', 'nm', x.e.title || '(이름 없음)'));
-    var when = x.gap === 0 ? '오늘' : (x.gap === 1 ? '내일' : x.gap + '일 뒤');
-    var p = x.ds.split('-');
-    box.appendChild(el('div', 'tiny muted',
-      when + ' · ' + Number(p[1]) + '월 ' + Number(p[2]) + '일'
-      + (x.e.memo ? ' · ' + x.e.memo : '')));
-    row.appendChild(box);
-    (function(ds){
-      row.onclick = function(){ calYM = ymOf(ds); calSel = ds; go('cal'); };
-    })(x.ds);
-    c.appendChild(row);
-  });
 }
 
 /* ── 일정 넣고 고치기 ─────────────────────────────────────────── */
