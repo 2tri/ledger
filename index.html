@@ -1741,7 +1741,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 13:05';
+var APP_TOUCHED = '12-30 13:19';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -4259,8 +4259,7 @@ function findWords(q){
    "저번에 그 병원비 얼마였지"는 대개 몇 달 전 일이기 때문. */
 function txMatches(t, q){
   if(!q) return true;
-  var hay = ((t.memo||'') + ' ' + (t.cat||'') + ' ' + (t.target||'') + ' ' + String(t.amount)
-          + ' ' + won(t.amount)
+  var hay = ((t.memo||'') + ' ' + (t.cat||'') + ' ' + (t.target||'')
           + ' ' + (t.payId?assetName(t.payId):'')
           + ' ' + (t.fromId?assetName(t.fromId):'')
           + ' ' + (t.toId?assetName(t.toId):'')
@@ -4268,7 +4267,8 @@ function txMatches(t, q){
   // 낱말이 모두 맞아야 한다. 숫자 낱말은 금액이 비슷해도(위아래 10%) 맞는 것으로 친다.
   return findWords(q).every(function(x){
     if(hay.indexOf(x.w) >= 0) return true;
-    return !!x.amt && Math.abs((+t.amount||0) - x.amt) <= x.amt*0.1;
+    if(x.amt) return Math.abs((+t.amount||0) - x.amt) <= x.amt*0.1;
+    return (String(t.amount) + ' ' + won(t.amount)).indexOf(x.w) >= 0;
   });
 }
 // 일정에서 찾기: 이름과 메모에 낱말이 모두 들어 있는 것. 다가오는 것 먼저, 지난 것은 가까운 순.
@@ -8036,8 +8036,9 @@ function renderCal(){
   var g = $('#c-grid'); g.innerHTML = '';
   var first = new Date(y, mo - 1, 1).getDay();
   var dim   = daysInMonth(calYM);
-  /* 🚨 2026-09-01 돈 나가는/들어오는 날 점을 뺐다 — 내역 탭 달력에 실제 돈이 이미
-     날짜별로 다 보여서 중복이었다(사용자 지적). moneyDays() 함수는 남겨 둔다. */
+  /* 돈 나가는/들어오는 날 표시는 **기본이 꺼짐**이다. 범례의 「돈」을 켰을 때만 moneyDays() 로 붙인다(2026-12-30).
+     늘 보이게 하지 않는 까닭: 내역 탭 달력에 실제 돈이 이미 날짜별로 다 보여서 중복이라
+     2026-09-01 에 점을 뺐었다(사용자 지적). */
   var today = todayStr();
   var i;
   for(i = 0; i < first; i++) g.appendChild(el('div', 'cd off'));
@@ -8174,11 +8175,11 @@ function drawCalDay(){
     b.appendChild(row);
   });
 
-  /* 🚨 2026-09-02 — 「그날 오가는 돈(반복규칙)」 목록을 여기서 **뺐다.**
-     A단계(2026-09-01)에서 달력의 빨강·초록 점은 지웠는데 **이 아래 목록은 놓쳤다**
-     (사용자 지적: *"일정에 아직도 돈나가는거 반복표시가 나오는데?"*).
-     일정 탭에서 돈 관련을 아예 빼기로 한 결정(*"아예 빼자 어짜피 내역달력에서 볼수잇잖아"*)에
-     따라 목록도 없앤다. 돈은 **내역 탭 달력**에서 실제 금액으로 본다. */
+  /* 「이 날 오가는 돈(반복규칙)」 목록도 범례의 「돈」을 켰을 때만 보인다. **기본은 꺼짐**(2026-12-30).
+     🚨 꺼져 있을 때는 달력의 표시와 이 목록이 **둘 다** 안 보여야 한다. 2026-09-02 에는 표시만 지우고
+     목록을 놓쳐서 사용자가 짚었다(*"일정에 아직도 돈나가는거 반복표시가 나오는데?"*).
+     그때는 아예 뺐다가(*"아예 빼자 어짜피 내역달력에서 볼수잇잖아"*) 켜고 끄는 것으로 되살렸다.
+     실제로 오간 금액은 **내역 탭 달력**에서 본다. */
 
   var mrules = DB.last.calMoney ? moneyRulesOn(calSel) : [];
   if(mrules.length){
@@ -11558,6 +11559,7 @@ function memoBoot(){
   if(!syncReady() && mmPurgeOld()) mmStore();
   mmFileGc();
   mmNewDraw();     /* 홈은 메모를 읽기 전에 그려졌으므로 여기서 한 번 더 */
+  if(curPage === 'home'){ try{ renderHome(); }catch(e){} }   // 메모 할 일도 메모를 읽은 뒤에 나온다
   $('#mmr-btn').onclick = function(){ if(mmRec && mmRec.state === 'rec') mmRecStop(); else mmRecStart(); };
   $('#mmr-again').onclick = function(){ if(mmRec){ mmRec.state = 'idle'; mmRec.sec = 0; mmRecDraw(); } };
   $('#mmr-ok').onclick = mmRecSave;
