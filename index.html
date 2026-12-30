@@ -260,6 +260,15 @@ select{appearance:none;-webkit-appearance:none;
 .leg span{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--sub);
   font-weight:600;white-space:nowrap}
 .leg i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.leg i.sq{border-radius:2px}
+.leg .legchk{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--sub);padding:0 2px}
+.leg .legchk i.bx{width:16px;height:16px;border-radius:5px;border:1.5px solid var(--dim);background:transparent}
+.leg .legchk.on{color:var(--accent)}
+.leg .legchk.on i.bx{background:var(--accent);border-color:var(--accent)}
+.leg .legchk.on i.bx::after{content:'';display:block;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(4.5px,1px) rotate(45deg)}
+.cal .mny{display:flex;justify-content:center;gap:2px;height:5px;margin-top:2px}
+.cal .mny i{display:block;width:8px;height:3px;border-radius:1px}
+.findbtn{background:none;border:0;padding:4px 6px;line-height:0;color:var(--txt)}
 /* 아무것도 없는 날은 글이 짧아서 ＋ 단추가 글씨를 덮는다.
    글을 위로 올리고 아래에 자리를 비워 겹치지 않게 한다. */
 #c-day .empty{padding:22px 10px 96px}
@@ -507,6 +516,10 @@ select{appearance:none;-webkit-appearance:none;
 .todo-ev{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;
   padding:12px 2px;border-top:1px solid var(--line2);font-size:15px;font-weight:600;background:none}
 .todo-ev.first{border-top:none}
+.todo-mm{justify-content:flex-start;align-items:flex-start}
+.todo-mm .todo-cb{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);margin-top:1px}
+.todo-mm .todo-mmt{flex:1;min-width:0;text-align:left;font-size:15px;font-weight:600;color:var(--txt)}
+.todo-mm .late{color:var(--minus)}
 
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + var(--safe-b) + 96px);
   background:#191F28;color:#fff;padding:13px 22px;border-radius:999px;font-size:15px;font-weight:700;
@@ -547,7 +560,8 @@ select{appearance:none;-webkit-appearance:none;
    메모 (2026-12-11 신설) — 폰 기본 메모장처럼.
    모든 이름표를 mm- 로 시작해 기존 화면 규칙과 섞이지 않게 한다.
    ============================================================ */
-.mm-q{margin-bottom:12px}
+.mm-q{display:block;width:100%;text-align:left;margin-bottom:12px;padding:14px;border:1px solid var(--line);
+  border-radius:var(--r2);background:var(--card);color:var(--dim);font-size:16px;letter-spacing:-.3px}
 /* 찾기 결과(2026-12-15) — 메모마다 카드 하나, 찾은 줄마다 누르는 줄 하나 */
 .mm-fsum{font-size:12.5px;font-weight:700;color:var(--sub);margin:0 4px 8px}
 .mm-fnote{background:var(--card);border:var(--cardline);border-radius:var(--r2);margin-bottom:8px;padding:4px 0 6px;overflow:hidden}
@@ -668,7 +682,10 @@ input.mm-inote{display:block;border:none;background:var(--line2);border-radius:8
   font-size:14px;color:var(--sub);margin:0 0 6px}
 input.mm-inote:focus{outline:none}
 .mm-addnote{display:none;font-size:13px;font-weight:700;color:var(--accent);padding:0 0 7px}
-.mm-item.focus .mm-addnote.can{display:block}
+.mm-item.focus .mm-addnote.can{display:inline-block;margin-right:14px}
+input.mm-idue{display:block;width:auto;border:none;background:var(--line2);border-radius:8px;padding:6px 9px;
+  font-size:14px;color:var(--sub);margin:0 0 6px}
+input.mm-idue:focus{outline:none}
 /* 적은 사람 · 체크한 사람 — 이름을 그대로 쓴 작은 이름표(2026-12-11 사용자 고름).
    처음엔 이름 첫 글자만 동그라미에 넣었는데 「남」「아」가 어색하다는 의견. */
 .mm-whos{flex:none;display:flex;gap:4px;margin-top:8px}
@@ -804,7 +821,13 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
 
   <!-- ══════════ 홈 ══════════ -->
   <section class="page on" id="pg-home">
-    <div class="head"><h1>가계부부</h1></div>
+    <div class="head"><h1>가계부부</h1><div class="spacer"></div>
+      <button id="h-find-btn" class="findbtn" aria-label="찾기">
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="10.5" cy="10.5" r="6.5"/>
+          <path d="M15.6 15.6 L20.5 20.5"/>
+        </svg></button></div>
     <button class="tiny muted" id="h-sync" style="display:none;width:100%;text-align:left;
       background:none;border:0;padding:0 0 9px 0;font-weight:700"></button>
     <!-- 🆕 2026-09-14 — 다른 폰에서 새로 적은 내역이 있으면 여기 뜬다. 눌러야만(홈에서 확인해야만) 사라진다. -->
@@ -930,7 +953,13 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
 
   <!-- ══════════ 일정 ══════════ -->
   <section class="page" id="pg-cal">
-    <div class="head"><h1>일정</h1></div>
+    <div class="head"><h1>일정</h1><div class="spacer"></div>
+      <button id="c-find-btn" class="findbtn" aria-label="찾기">
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="10.5" cy="10.5" r="6.5"/>
+          <path d="M15.6 15.6 L20.5 20.5"/>
+        </svg></button></div>
     <div id="c-since" style="display:none"></div>
     <div class="monthbar">
       <button id="c-prev">‹</button>
@@ -1178,7 +1207,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
   <section class="page" id="pg-memo">
     <div class="head"><h1>메모</h1><div class="spacer"></div>
       <button class="tiny muted" id="mm-me" style="font-weight:700"></button></div>
-    <input type="search" class="mm-q" id="mm-q" placeholder="메모 찾기" autocomplete="off">
+    <button class="mm-q" id="mm-q">메모 찾기</button>
     <div id="mm-list"></div>
   </section>
 
@@ -1225,7 +1254,13 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
     <div class="ttl">찾기</div>
   </div>
   <div class="sh-body" id="fs-body">
-    <input id="l-q" placeholder="메모·분류·카드로 찾기" style="margin-bottom:8px">
+    <input id="l-q" placeholder="찾는 말 (예: 쿠팡 15000)" style="margin-bottom:8px">
+    <div class="seg sm" id="fs-tab" style="grid-template-columns:repeat(3,1fr)">
+      <button data-t="tx" class="on">내역</button>
+      <button data-t="ev">일정</button>
+      <button data-t="mm">메모</button>
+    </div>
+    <div id="fs-txonly">
     <!-- 🆕 2026-09-02 — 처음엔 건수만 보여줬는데, 사용자가 다른 가계부 앱 검색 화면을
          보여주며 "리스트가 나오게 하는거였어" — 실제 내역 목록을 여기서 바로 본다.
          화면을 안 나가도 조건을 바꿀 때마다 목록이 바로 다시 그려진다. -->
@@ -1240,8 +1275,9 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
     <div class="tiny muted" id="fs-period-lbl" style="margin:0 0 5px 2px;font-weight:700">기간</div>
     <!-- 🆕 2026-09-02 — "이번주"가 굳이 필요한가 지적받고 뺐다. 대부분 이번달 아니면
          직접 기간을 정하지, "이번주"만 따로 볼 일은 잘 없다는 판단. -->
-    <div class="seg sm" id="fs-period" style="grid-template-columns:repeat(2,1fr)">
+    <div class="seg sm" id="fs-period" style="grid-template-columns:repeat(3,1fr)">
       <button data-p="month" class="on">이번달</button>
+      <button data-p="all">전체</button>
       <button data-p="custom">기간지정</button>
     </div>
     <div id="fs-custom" style="display:none;margin-top:8px;gap:8px;align-items:center">
@@ -1280,6 +1316,7 @@ input.mm-cap:focus{outline:none;border-bottom-color:var(--line)}
         <button data-s="amtDesc" style="display:block;width:100%;text-align:left;padding:9px 10px;border-radius:8px;font-size:14px;color:var(--txt)">큰 금액순</button>
         <button data-s="amtAsc"  style="display:block;width:100%;text-align:left;padding:9px 10px;border-radius:8px;font-size:14px;color:var(--txt)">작은 금액순</button>
       </div>
+    </div>
     </div>
     <div id="fs-results"></div>
   </div>
@@ -1704,7 +1741,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-30 12:49';
+var APP_TOUCHED = '12-30 13:05';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -2265,7 +2302,7 @@ function dayBefore(ds){
   return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 }
 function ymOf(ds){ return String(ds).slice(0,7); }
-function ymLabel(ym){ var p=ym.split('-'); return p[0]+'년 '+Number(p[1])+'월'; }
+function ymLabel(ym){ var p=String(ym).split('-'); return Number(p[0])+'년 '+Number(p[1])+'월'; }
 function ymShift(ym,d){
   var p=ym.split('-'), y=+p[0], m=+p[1]-1+d;
   y+=Math.floor(m/12); m=((m%12)+12)%12;
@@ -2636,6 +2673,9 @@ function mortgagePrincipalIn(a, ym){
   // 1일 기준으로 세면 상환일이 1일이 아닌 대출은 한 달 늦게 잡힌다. 달 차이로 센다.
   var k=(+ym.slice(0,4) - +a.start.slice(0,4))*12 + (+ym.slice(5,7) - +a.start.slice(5,7));
   if(k<1 || k>n) return 0;
+  var tdy=todayStr();
+  if(ym>ymOf(tdy)) return 0;
+  if(ym===ymOf(tdy) && +tdy.slice(8,10) < Math.min(+a.start.slice(8,10)||1, daysInMonth(ym))) return 0;   // 상환일 전
   if(a.method==='원금균등') return P/n;
   var M=(r===0) ? P/n : P*r*Math.pow(1+r,n)/(Math.pow(1+r,n)-1);
   var before=(r===0) ? P-M*(k-1) : P*Math.pow(1+r,k-1)-M*(Math.pow(1+r,k-1)-1)/r;
@@ -3312,7 +3352,8 @@ function renderHome(){
         그것만 이번 달에서만 붙인다. */
   {
     var todo=monthTodos(ym), soon=isNow ? comingEvents(60) : [];
-    if(todo.length || soon.length){
+    var mt=isNow ? memoTodos(30) : [];
+    if(todo.length || soon.length || mt.length){
       td.style.display='';
       td.appendChild(el('h2',null,'챙길 것'));
       /* 🆕 2026-09-01 — 진행률(「월납」 앱 방식). 몇 건 남았는지 세지 않아도 보이게.
@@ -3399,6 +3440,29 @@ function renderHome(){
         dfold.appendChild(doneBox);
         td.appendChild(dfold);
       }
+      if(mt.length){
+        // 메모에서 날짜를 붙인 할 일: 체크해야 사라진다(일정은 날짜가 지나면 저절로 사라진다)
+        var mtBox=el('div');
+        if(todo.length) mtBox.style.cssText='margin-top:14px;border-top:1px solid var(--line)';
+        td.appendChild(mtBox);
+        mt.slice(0,6).forEach(function(x, xi){
+          var row=el('div','todo-ev todo-mm'+(xi===0?' first':''));
+          var cb=el('button','todo-cb'); cb.setAttribute('aria-label','다 했음');
+          cb.onclick=function(){
+            x.it.done=true; x.it.doneBy=mmMe(); mmTouch(x.it); mmSave();
+            renderHome();
+            mmSnack('체크했습니다', function(){ x.it.done=false; x.it.doneBy=-1; mmTouch(x.it); mmSave(); renderHome(); });
+          };
+          var when = x.gap<0 ? ((-x.gap)+'일 지남') : (x.gap===0?'오늘':(x.gap===1?'내일':x.gap+'일 뒤'));
+          var tb=el('button','todo-mmt');
+          tb.innerHTML='<b>'+mmEsc(x.it.text)+'</b> <span class="'+(x.gap<0?'late':'muted')+'">· '+when+'</span>'
+                     + '<span class="tiny muted" style="display:block;font-weight:400">메모 · '+mmEsc((x.n.title||'').trim()||'제목 없음')+'</span>';
+          tb.onclick=function(){ go('memo'); mmGoto(x.n.id, { k:'item', b:x.b.id, i:x.it.id }); };
+          row.appendChild(cb); row.appendChild(tb);
+          mtBox.appendChild(row);
+        });
+        if(mt.length>6) mtBox.appendChild(el('div','tiny muted','그 밖에 '+(mt.length-6)+'건이 더 있습니다.'));
+      }
       /* 다가오는 일정.
          🚨 예전에는 「다가오는 일정」이 따로 있고 **14일 안**만 봤다. 그런데 가장 가까운
             일정이 50일 뒤라 **아무것도 안 떴고**, 「다음 생신 언제지?」에 답을 못 했다
@@ -3407,7 +3471,7 @@ function renderHome(){
       if(soon.length){
         // 다가오는 일정은 한 줄씩
         var evBox=el('div');
-        if(todo.length) evBox.style.cssText='margin-top:14px;border-top:1px solid var(--line)';
+        if(todo.length || mt.length) evBox.style.cssText='margin-top:14px;border-top:1px solid var(--line)';
         td.appendChild(evBox);
         soon.slice(0,4).forEach(function(x, xi){
           var eb=el('button','todo-ev'+(xi===0?' first':''));
@@ -3438,6 +3502,26 @@ function renderHome(){
 
   /* 「최근 내역」은 2026-08-26 에 홈에서 뺐다 — 내역 탭과 겹치고
      홈이 4화면을 넘어가게 만들던 주범이었다(사용자 요청). */
+}
+// 날짜를 붙인 메모 할 일 가운데 아직 안 한 것: 날짜가 지난 것 전부 + 앞으로 days 일 안의 것
+function memoTodos(days){
+  var out = [];
+  try{
+    if(!MM) return out;
+    var t = todayStr(), t0 = new Date(+t.slice(0,4), +t.slice(5,7)-1, +t.slice(8,10));
+    mmLive('items').forEach(function(it){
+      if(it.done || !it.due || !/^\d{4}-\d{2}-\d{2}$/.test(it.due) || !(it.text || '').trim()) return;
+      var gap = Math.round((new Date(+it.due.slice(0,4), +it.due.slice(5,7)-1, +it.due.slice(8,10)) - t0) / 86400000);
+      if(gap > days) return;
+      var b = mmGet('blocks', it.blockId);
+      if(!b || b.deleted) return;
+      var n = mmGet('notes', b.noteId);
+      if(!n || n.deleted) return;
+      out.push({ it:it, b:b, n:n, gap:gap });
+    });
+    out.sort(function(a, b){ return a.it.due < b.it.due ? -1 : a.it.due > b.it.due ? 1 : 0; });
+  }catch(e){ out = []; }
+  return out;
 }
 /* ────────────────────────────────────────────────────────────────
    6-1. 생활비 예산 · 이번 달 앞으로
@@ -4132,6 +4216,7 @@ function txLine(t, viewId, noDate){
    7. 내역
    ============================================================================ */
 var listQ='';
+var findTab='tx';   // 찾기 화면에서 보고 있는 탭: tx 내역 · ev 일정 · mm 메모
 /* 🆕 내역 탭 달력에서 고른 날. ''이면 그 달 전체, 'YYYY-MM-DD'면 그 날만 본다.
    같은 날을 다시 누르면 풀린다. */
 var listDay='';
@@ -4159,17 +4244,53 @@ function monthDayTotals(ym){
   });
   return out;
 }
+// 찾는 말을 낱말로 나눈다. 세 자리가 넘는 숫자 낱말(쉼표·「원」 허용)은 금액으로도 본다.
+var findWordsQ=null, findWordsR=[];
+function findWords(q){
+  if(q===findWordsQ) return findWordsR;
+  findWordsQ=q;
+  findWordsR=String(q).toLowerCase().split(/\s+/).filter(Boolean).map(function(w){
+    var n=w.replace(/,/g,'').replace(/원$/,'');
+    return { w:w, amt:(/^\d{3,}$/.test(n) ? +n : 0) };
+  });
+  return findWordsR;
+}
 /* 찾을 때는 그 달만이 아니라 전체 기간을 훑는다.
    "저번에 그 병원비 얼마였지"는 대개 몇 달 전 일이기 때문. */
 function txMatches(t, q){
   if(!q) return true;
-  var hay = (t.memo||'') + ' ' + (t.cat||'') + ' ' + (t.target||'') + ' ' + String(t.amount)
+  var hay = ((t.memo||'') + ' ' + (t.cat||'') + ' ' + (t.target||'') + ' ' + String(t.amount)
           + ' ' + won(t.amount)
           + ' ' + (t.payId?assetName(t.payId):'')
           + ' ' + (t.fromId?assetName(t.fromId):'')
           + ' ' + (t.toId?assetName(t.toId):'')
-          + ' ' + (DB.people[t.who===1?1:0]||'');
-  return hay.toLowerCase().indexOf(q) >= 0;
+          + ' ' + (DB.people[t.who===1?1:0]||'')).toLowerCase();
+  // 낱말이 모두 맞아야 한다. 숫자 낱말은 금액이 비슷해도(위아래 10%) 맞는 것으로 친다.
+  return findWords(q).every(function(x){
+    if(hay.indexOf(x.w) >= 0) return true;
+    return !!x.amt && Math.abs((+t.amount||0) - x.amt) <= x.amt*0.1;
+  });
+}
+// 일정에서 찾기: 이름과 메모에 낱말이 모두 들어 있는 것. 다가오는 것 먼저, 지난 것은 가까운 순.
+function findEvents(q){
+  var ws=findWords(q), t=todayStr(), y=+t.slice(0,4), out=[];
+  liveEvents().forEach(function(e){
+    var hay=((e.title||'')+' '+(e.memo||'')).toLowerCase();
+    if(!ws.every(function(x){ return hay.indexOf(x.w) >= 0; })) return;
+    var ds=e.date||'';
+    if(e.yearly){
+      var a=evDateIn(e, y);
+      ds=(a && evEndIn(e, y) >= t) ? a : (evDateIn(e, y+1) || a);
+    }
+    out.push({ e:e, ds:ds });
+  });
+  out.sort(function(a,b){
+    var fa=(a.ds>=t), fb=(b.ds>=t);
+    if(fa!==fb) return fa ? -1 : 1;
+    if(a.ds===b.ds) return 0;
+    return fa ? (a.ds<b.ds ? -1 : 1) : (a.ds<b.ds ? 1 : -1);
+  });
+  return out;
 }
 /* 🆕 내역 탭 위 달력. 일정 탭 renderCal() 의 칸 만드는 방식을 그대로 본떴다
    (요일 머리·빈 칸·.cd/.dnum 재사용) — 칸에는 그날 수입·지출을 적는다. */
@@ -4401,6 +4522,7 @@ var findSort='date';           /* 'date' | 'amtAsc' | 'amtDesc' */
    있으면 기간 대신 이 id 목록으로만 거른다(새 내역이 지난달 것일 수도 있어서). */
 var findIds=null;
 function findRange(){
+  if(findPeriod==='all') return { from:'0000-01-01', to:'9999-12-31' };
   if(findPeriod==='custom'){
     return { from: findFrom||'0000-01-01', to: findTo||'9999-12-31' };
   }
@@ -4477,6 +4599,22 @@ function drawFindResults(){
   });
 
   var rows=findMatches();
+  // 찾는 말이 있으면 일정과 메모에서도 찾아, 건수를 탭에 보여 준다
+  var q0=listQ.trim(), evHits=[], mmN=0;
+  if(findIds) findTab='tx';
+  if(q0 && !findIds){
+    evHits=findEvents(q0);
+    var mqs=mmWords(q0);
+    mmLive('notes').forEach(function(n){ if(mmHitsAll(n, mqs).length) mmN++; });
+  }
+  $('#fs-tab').style.display = findIds ? 'none' : '';
+  $$('#fs-tab button').forEach(function(b){
+    var k=b.dataset.t, n=(k==='tx' ? rows.length : k==='ev' ? evHits.length : mmN);
+    b.classList.toggle('on', k===findTab);
+    b.textContent={tx:'내역', ev:'일정', mm:'메모'}[k] + (q0 ? ' '+n : '');
+  });
+  $('#fs-txonly').style.display = (findTab==='tx') ? '' : 'none';
+  if(findTab!=='tx'){ drawFindOther(q0, evHits); return; }
   var sum=0; rows.forEach(function(t){
     if(t.type==='income') sum+=t.amount; else if(t.type==='expense') sum-=t.amount;
   });
@@ -4485,6 +4623,15 @@ function drawFindResults(){
   var body=$('#fs-results'); body.innerHTML='';
   if(!rows.length){
     body.appendChild(el('div','empty','걸리는 내역이 없습니다.'));
+    if(q0 && !findIds && findPeriod==='month'){
+      // 이번 달에는 없어도 다른 달에 있으면 알려 준다
+      findPeriod='all'; var allN=findMatches().length; findPeriod='month';
+      if(allN){
+        var ab=el('button','btn ghost','전체 기간에는 '+allN+'건 · 전체로 보기');
+        ab.onclick=function(){ findPeriod='all'; drawFindResults(); };
+        body.appendChild(ab);
+      }
+    }
     return;
   }
   var capped = (rows.length>200) ? rows.slice(0,200) : rows;
@@ -4499,7 +4646,42 @@ function drawFindResults(){
    (2026-09-02 사용자 요청: "새로 나갓다가 다시 들어가면 초기화되야하는건 다른앱들처럼
    기본으로 가져가고"). preset 을 주면(=통계 화면에서 막대를 눌러 들어오면) 그 조건을
    그대로 쓴다 — 방금 본 숫자와 여기서 다시 합한 숫자가 같아야 하기 때문이다. */
-function openFind(preset){
+// 찾기 화면의 일정·메모 탭
+function drawFindOther(q0, evHits){
+  var body=$('#fs-results'); body.innerHTML='';
+  if(!q0){ body.appendChild(el('div','empty','찾는 말을 위에 적어 주세요.')); return; }
+  if(findTab==='ev'){
+    if(!evHits.length){ body.appendChild(el('div','empty','걸리는 일정이 없습니다.')); return; }
+    evHits.forEach(function(x){
+      var e=x.e, row=el('button','ev-row');
+      var dot=el('i','dot'); dot.style.background=evColor(e); row.appendChild(dot);
+      var box=el('div'); box.style.flex='1';
+      box.appendChild(el('div','nm', mmEsc(e.title || '(이름 없음)')));
+      var sub=[];
+      if(x.ds) sub.push(Number(x.ds.slice(0,4))+'년 '+Number(x.ds.slice(5,7))+'월 '+Number(x.ds.slice(8,10))+'일');
+      if(e.yearly) sub.push(e.lunar ? '해마다 · 음력' : '해마다');
+      sub.push(e.who===2 ? '공동' : (DB.people[e.who] || ''));
+      if(e.memo) sub.push(e.memo);
+      box.appendChild(el('div','tiny muted', mmEsc(sub.join(' · '))));
+      row.appendChild(box);
+      row.onclick=function(){
+        closeFind();
+        if(x.ds){ calYM=ymOf(x.ds); calSel=x.ds; }
+        go('cal');
+      };
+      body.appendChild(row);
+    });
+    return;
+  }
+  var tm=mmTouchedMap();
+  var notes=mmLive('notes').sort(function(a, b){
+    if(!!a.pin !== !!b.pin) return a.pin ? -1 : 1;
+    return (tm[b.id] || 0) - (tm[a.id] || 0);
+  });
+  mmDrawFound(body, notes, q0, { before:function(){ closeFind(); go('memo'); }, redraw:drawFindResults });
+}
+function openFind(preset, tab){
+  findTab = tab || 'tx';
   if(preset){
     listFilter=preset.filter; listFix=preset.fix; listWho=preset.who;
     listQ=preset.q; findPeriod=preset.period||'month';
@@ -4520,6 +4702,7 @@ function openFind(preset){
   drawFindResults();
   $('#fsheet').style.display='flex';
   document.body.style.overflow='hidden';
+  if(tab){ try{ $('#l-q').focus(); }catch(e){} }   // 홈·일정·메모에서 열면 바로 적을 수 있게
 }
 /* 🚨 2026-09-02 — 「찾기」를 닫으면 그 조건이 **내역 탭에 그대로 눌어붙어** 있었다.
    두 가지가 문제였다(사용자 지적: *"닫기 누르면 내역에서 이런식으로 검색햇던게 맨위로보이고
@@ -4536,10 +4719,14 @@ function closeFind(){
   $('#fs-sort-menu').style.display='none';
   document.body.style.overflow='';
   listQ=''; listFilter='all'; listWho='all'; listFix='all'; findIds=null;
+  findTab='tx'; mmQMore={};
   $('#l-q').value='';
   renderList();
 }
 $('#l-find-btn').onclick=function(){ openFind(); };
+$('#h-find-btn').onclick=function(){ openFind(null,'tx'); };
+$('#c-find-btn').onclick=function(){ openFind(null,'ev'); };
+$$('#fs-tab button').forEach(function(b){ b.onclick=function(){ findTab=b.dataset.t; drawFindResults(); }; });
 $('#fs-cancel').onclick=closeFind;
 
 /* ============================================================================
@@ -4582,6 +4769,7 @@ function newTxDate(){
   return todayStr();
 }
 function openSheet(tx){
+  mmSnackHide();   // 지운 뒤 뜬 「되돌리기」가 숫자판을 가리지 않게
   /* 찾기 화면(#fsheet, z-index 68)·통장 상세(#dsheet, z-index 63)가 이 시트(z-index 60)보다
      위에 뜬다. 그 화면에서 항목을 눌러 여기로 들어오면, 안 닫아줄 경우 이 화면이 열려도
      그 화면에 가려 안 보인다(찾기 화면: 2026-09-14 사용자 신고 — "닫기를 누르면 눌러져있더라".
@@ -5036,8 +5224,9 @@ function drawSheet(){
     // 「챙길 것」에 저절로 체크된 내역이면, 어느 것에 체크됐는지 보이고 풀 수 있게 한다
     var lt=null;
     DB.tx.forEach(function(t){ if(t.id===editingId) lt=t; });
-    if(lt && lt.ruleId && String(lt.id).indexOf('R'+lt.ruleId+'_')!==0){
-      var lr=ruleById(lt.ruleId);
+    var lr=(lt && lt.ruleId) ? ruleById(lt.ruleId) : null;
+    // 저절로 적는 반복의 내역은 풀면 같은 것이 또 생기므로, 직접 적는 것에만 보인다
+    if(lt && lt.ruleId && String(lt.id).indexOf('R'+lt.ruleId+'_')!==0 && !(lr && ruleMakesTx(lr))){
       var ln=el('div','notice');
       ln.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--line2);color:var(--sub)';
       ln.appendChild(el('span',null,'챙길 것 <b>'+mmEsc((lr && lr.title) || '반복')+'</b> 에 체크된 내역'));
@@ -5516,12 +5705,14 @@ function commitTx(keepOpen){
     madeWage = wageFromTransfer(draft);   /* 월급을 같이 적어 준다 (아래 설명) */
   }
   if(draft.type==='expense') DB.last={ payId:draft.payId, who:draft.who, target:draft.target,
-                                       topUpFrom:(draft.topUpFrom||DB.last.topUpFrom||'') };
+                                       topUpFrom:(draft.topUpFrom||DB.last.topUpFrom||''),
+                                       calMoney:DB.last.calMoney };   // 일정 달력의 「돈」을 켠 것은 그대로 둔다
   /* 저장이 안 됐으면 「저장했습니다」라고 말하지 않는다.
      시트도 닫지 않는다 — 닫으면 적은 내용이 화면에서도 사라진다. */
   if(!save()){
     // 저장하지 못했으면 방금 넣은 줄을 도로 뺀다(다시 누르면 겹치지 않게)
     if(!editingId){ DB.tx.length=n0; DB.rules.length=r0; }
+    if(typeof hit !== 'undefined' && hit) draft.ruleId='';   // 분류를 바꿔 다시 저장하면 다시 찾게
     return;
   }
   /* 조용히 붙이면 「왜 고정비로 잡혔지?」가 된다. 무엇으로 처리했는지 꼭 알려준다. */
@@ -6124,7 +6315,7 @@ function drawDetail(){
       var fixb=el('button','btn ghost','잔액 맞추기');
       fixb.style.cssText='margin:12px 0 0 0;font-size:14.5px;padding:12px';
       var fixbox=el('div'); fixbox.style.cssText='display:none;margin-top:10px;text-align:left';
-      fixbox.appendChild(el('div','tiny muted','은행 앱에서 <b>'+mmEsc(a.name||KIND_LABEL[a.kind])+'</b>의 지금 잔액을 보고<br>그 숫자를 적어 주세요. 이 통장 하나만 맞춥니다.'));
+      fixbox.appendChild(el('div','tiny muted','은행 앱에서 <b>'+mmEsc(a.name||KIND_LABEL[a.kind])+'</b>의 지금 잔액을 보고<br>그 숫자를 적어 주세요. 이 통장 하나만 맞춥니다.<br>오늘 쓴 돈은 <b>먼저 다 적은 뒤에</b> 맞추세요.'));
       var fixrow=el('div'); fixrow.style.cssText='display:flex;gap:8px;margin-top:6px';
       var fi=el('input'); fi.type='text'; fi.inputMode='numeric'; fi.placeholder='예: 1,234,567';
       fi.style.cssText='flex:1 1 auto;min-width:0;margin:0';
@@ -6507,8 +6698,18 @@ $('#as-save').onclick=function(){
              + '지금 적은 금액이 오늘 잔액이라면 [확인]을 눌러 주세요.\n오늘 잔액으로 맞춥니다.\n\n'
              + '[취소]를 누르면 날짜는 그대로 두고 금액만 바꿉니다.\n(그 날짜 뒤의 내역이 이 금액에 다시 더해집니다)')){
       d.id=aEditId;
+      var gap=(+d.balance||0)-balanceOf(was);
       setBalanceNow(d, +d.balance||0);
-      d.checked=todayStr(); d.checkDiff=0;
+      d.checked=todayStr(); d.checkDiff=gap;
+    }
+  }
+  // 이자만 내는 대출도 같다: 남은 잔액만 고치면 그 날짜 뒤에 갚은 돈이 또 빠진다
+  if(was && d.kind==='credit' && was.kind==='credit'
+     && (+was.balance||0)!==(+d.balance||0) && (was.asOf||'')===(d.asOf||'')){
+    if(confirm('남은 원금을 고쳤는데 「언제 기준」 날짜는 그대로입니다.\n\n'
+             + '지금 적은 금액이 오늘 남은 원금이라면 [확인]을 눌러 주세요.\n기준 날짜를 오늘로 바꿉니다.\n\n'
+             + '[취소]를 누르면 날짜는 그대로 두고 금액만 바꿉니다.\n(그 날짜 뒤에 갚은 돈이 이 금액에서 다시 빠집니다)')){
+      d.asOf=todayStr();
     }
   }
   // 카드의 결제 통장·결제일을 바꾸면 지난 카드값까지 새 설정으로 다시 계산된다
@@ -6543,11 +6744,11 @@ $('#as-del').onclick=function(){
               + '지우면 그 카드로 쓴 돈이\n어느 통장에서도 빠지지 않게 됩니다.\n\n'
               + '계속하면 카드의 연결을 비워 두겠습니다.\n'
               + '나중에 다른 통장으로 채우면 지난 내역까지 다시 계산됩니다.')) return;
-    hooked.forEach(function(c){ c.linkId=''; c.updated=Date.now(); });
   }
   var usedBy=liveRules().filter(function(r){ return r.active!==false && (r.fromId===aEditId || r.toId===aEditId); }).length;
   if(!confirm('이 항목을 지울까요?\n적어둔 내역은 그대로 남습니다.'
             + (usedBy ? ('\n\n이것을 쓰는 반복이 '+usedBy+'개 있습니다.\n반복은 계속 도니, 반복 목록에서 고치거나 멈춰 주세요.') : ''))) return;
+  hooked.forEach(function(c){ c.linkId=''; c.updated=Date.now(); });   // 지우기로 정한 뒤에만 카드 연결을 비운다
   var i;
   for(i=0;i<DB.assets.length;i++) if(DB.assets[i].id===aEditId){ DB.assets[i].deleted=true; DB.assets[i].updated=Date.now(); }
   save(); toast('지웠습니다'); closeAsset();
@@ -6581,7 +6782,7 @@ function drawRules(){
     c.appendChild(h);
     var big=el('div','big num',
       r.payIn ? '들어온 월급 그대로' : r.varAmt ? '금액이 매달 다름' : wonx(r.amount));
-    if(r.inst) h.appendChild(el('div','tag', '할부 '+r.inst.n+'개월'));
+    if(r.inst) h.appendChild(el('div','tag', '할부 '+(+r.inst.n||0)+'개월'));
     if(r.varAmt) big.style.fontSize='18px';
     if(r.kind==='expense') big.style.color='var(--minus)';
     if(r.kind==='income') big.style.color='var(--plus)';
@@ -7707,6 +7908,24 @@ function moneyDays(ym){
   });
   return out;
 }
+// 그 날에 오가는 고정 지출·수입(반복). 일정 달력의 「돈」을 켰을 때만 쓴다.
+function moneyRulesOn(ds){
+  var ym = ymOf(ds), day = +ds.slice(8,10), dim = daysInMonth(ym), out = [];
+  liveRules().forEach(function(r){
+    if(r.active === false || r.varDay) return;
+    if(r.since && ym < r.since) return;
+    if(r.until && ym > r.until) return;
+    if(Math.min(+r.day || 1, dim) !== day) return;
+    out.push(r);
+  });
+  return out;
+}
+// 그 날을 덮는 회차의 시작·끝 날짜(해를 넘겨 온 해마다 일정은 지난해에 시작한 것)
+function evSpanAt(e, ds){
+  var y = +ds.slice(0,4), s = evDateIn(e, y);
+  if(e.yearly && !e.lunar && s && ds < s) y -= 1;
+  return { s: evDateIn(e, y), e: evEndIn(e, y) };
+}
 /* 일정 색 = **누구 것인가**(2026-09-02 사용자 확정).
    예전에는 종류(기념일/약속)로 갈랐는데, 그 색이 **앱의 사람 색과 정확히 겹쳐서**
    (기념일 주황 = 아내 주황) 오히려 헷갈렸다. 사용자: *"(가)로하되"* 「공동은 회색말고 다른색」.
@@ -7789,6 +8008,20 @@ function renderCal(){
     sp.appendChild(ic); sp.appendChild(document.createTextNode(p[1]));
     leg.appendChild(sp);
   });
+  // 「돈」: 기본은 꺼짐. 켜면 고정 지출·수입이 있는 날에 표시가 붙는다. 폰마다 따로 기억한다(맞추지 않는다).
+  var mon = !!DB.last.calMoney, mdays = mon ? moneyDays(calYM) : {};
+  if(mon){
+    [['var(--minus)','나가는 돈'], ['var(--plus)','들어오는 돈']].forEach(function(p){
+      var sp = el('span');
+      var ic = el('i', 'sq'); ic.style.background = p[0];
+      sp.appendChild(ic); sp.appendChild(document.createTextNode(p[1]));
+      leg.appendChild(sp);
+    });
+  }
+  var mbtn = el('button', 'legchk' + (mon ? ' on' : ''));
+  mbtn.appendChild(el('i', 'bx')); mbtn.appendChild(document.createTextNode('돈'));
+  mbtn.onclick = function(){ DB.last.calMoney = !mon; save(); renderCal(); };
+  leg.appendChild(mbtn);
 
   /* 요일 줄 */
   var head = $('#c-head'); head.innerHTML = '';
@@ -7827,7 +8060,7 @@ function renderCal(){
        하루짜리 일정과 돈 나가는 날은 그대로 점으로 둔다 — 그건 정말 「그날 하나」이기 때문. */
     var spans = [], colors = [];
     dayEvents(ds).forEach(function(e){
-      var s0 = evDateIn(e, y), e0 = evEndIn(e, y);
+      var sp0 = evSpanAt(e, ds), s0 = sp0.s, e0 = sp0.e;
       if(e0 && e0 !== s0) spans.push({ e:e, s:(ds === s0), t:(ds === e0) });
       else colors.push(evColor(e));
     });
@@ -7855,6 +8088,16 @@ function renderCal(){
       var t = el('i', 'dot'); t.style.background = c; dots.appendChild(t);
     });
     cell.appendChild(dots);
+    if(mon && mdays[i]){
+      var mrow = el('div', 'mny'), mk = {};
+      mdays[i].forEach(function(k){ mk[k] = 1; });
+      ['out','in'].forEach(function(k){
+        if(!mk[k]) return;
+        var mi = el('i'); mi.style.background = (k === 'in') ? 'var(--plus)' : 'var(--minus)';
+        mrow.appendChild(mi);
+      });
+      cell.appendChild(mrow);
+    }
     (function(pick){ cell.onclick = function(){ calSel = pick; renderCal(); }; })(ds);
     g.appendChild(cell);
   }
@@ -7912,8 +8155,7 @@ function drawCalDay(){
     box.appendChild(el('div', 'nm', mmEsc(e.title || '(이름 없음)')));
     var sub = [];
     /* 여러 날에 걸치는 것은 「이 날」이라고 하면 거짓말이 된다 — 기간을 그대로 적는다. */
-    var yy = +calSel.slice(0,4);
-    var s0 = evDateIn(e, yy), e0 = evEndIn(e, yy);
+    var sp0 = evSpanAt(e, calSel), s0 = sp0.s, e0 = sp0.e;
     if(e0 && e0 !== s0){
       var a = s0.split('-'), z = e0.split('-');
       sub.push(Number(a[1])+'월 '+Number(a[2])+'일 ~ '
@@ -7938,7 +8180,28 @@ function drawCalDay(){
      일정 탭에서 돈 관련을 아예 빼기로 한 결정(*"아예 빼자 어짜피 내역달력에서 볼수잇잖아"*)에
      따라 목록도 없앤다. 돈은 **내역 탭 달력**에서 실제 금액으로 본다. */
 
-  if(!list.length && !holToday){
+  var mrules = DB.last.calMoney ? moneyRulesOn(calSel) : [];
+  if(mrules.length){
+    var mh = el('div', 'tiny muted', '이 날 오가는 돈');
+    mh.style.cssText = 'margin:14px 2px 6px;font-weight:700';
+    b.appendChild(mh);
+    mrules.forEach(function(r){
+      var row = el('div', 'ev-row');
+      var t = el('i', 'dot');
+      t.style.cssText = 'border-radius:2px;background:' + (r.kind === 'income' ? 'var(--plus)' : 'var(--minus)');
+      row.appendChild(t);
+      var box = el('div'); box.style.flex = '1';
+      box.appendChild(el('div', 'nm', mmEsc(r.title || '이름 없음')));
+      box.appendChild(el('div', 'tiny muted',
+        (r.kind === 'income' ? '들어오는 돈' : r.kind === 'transfer' ? '옮기는 돈' : '나가는 돈') + ' · 매달 ' + (+r.day || 1) + '일'));
+      row.appendChild(box);
+      var amt = el('div', 'num', (r.varAmt || !(+r.amount > 0)) ? '그때그때' : wonx(+r.amount));
+      amt.style.cssText = 'flex:none;font-weight:800;color:' + (r.kind === 'income' ? 'var(--plus)' : 'var(--txt)');
+      row.appendChild(amt);
+      b.appendChild(row);
+    });
+  }
+  if(!list.length && !holToday && !mrules.length){
     b.appendChild(el('div', 'empty',
       '이 날은 아무것도 없습니다.<br>아래 ＋ 를 눌러 넣어보세요.'));
   }
@@ -7970,7 +8233,7 @@ function comingEvents(days){
   var t0 = new Date(+today.slice(0,4), +today.slice(5,7)-1, +today.slice(8,10));
   liveEvents().forEach(function(e){
     /* 올해와 내년 둘 다 본다 — 12월에 보면 1월 것이 걸리기 때문 */
-    [-1,0,1].forEach(function(k){
+    [0,1].forEach(function(k){
      evDatesIn(e, t0.getFullYear() + k).forEach(function(ds){
       /* 🚨 「그날 하루」 일정은 해와 상관없이 같은 날짜를 돌려주므로
             두 번 도는 사이에 **똑같은 것이 두 줄로 뜬다**(2026-08-25 실측으로 잡음). */
@@ -7984,10 +8247,9 @@ function comingEvents(days){
          *"가는중 표시는 안해도될거같아 걍 … 시작된날이면 뒤로는 안보여도될거같은데"* 라고 했다.
          🔑 **이미 가고 있는 여행은 알려줄 필요가 없다.** 챙길 것은 「아직 안 온 것」이다.
          (달력에서는 안 뺀다 — 「언제 갔었지?」를 나중에 볼 수 있어야 한다) */
-      var dsEnd = (e.yearly && e.lunar) ? ds : evEndIn(e, t0.getFullYear() + k);
-      var going = (gap < 0 && !!dsEnd && dsEnd >= today);   // 이미 시작했고 아직 안 끝난 일정
-      if((gap < 0 && !going) || gap > days) return;
-      out.push({ e:e, ds:ds, gap:(going ? 0 : gap), ongoing:going, dsEnd:dsEnd });
+      if(gap < 0 || gap > days) return;
+      out.push({ e:e, ds:ds, gap:gap,
+                 dsEnd:(e.yearly && e.lunar) ? ds : evEndIn(e, t0.getFullYear() + k) });
      });
     });
   });
@@ -9210,16 +9472,24 @@ function mmSnip(h){
   return mmEsc(pre) + '<mark>' + mmEsc(h.line.slice(h.at, h.at + h.len)) + '</mark>' + mmEsc(h.line.slice(h.at + h.len, h.at + h.len + 120));
 }
 var MM_KIND = { photo:'사진', draw:'손그림', audio:'녹음' };
-function mmDrawFound(host, notes, raw){
-  var q = mmFold(mmNfc(raw)), groups = [], total = 0;
-  notes.forEach(function(n){ var h = mmHits(n, q); if(h.length){ groups.push({ n:n, h:h }); total += h.length; } });
+function mmWords(raw){ return mmNfc(raw).split(/\s+/).filter(Boolean).map(function(w){ return mmFold(w); }); }
+// 낱말이 모두 들어 있는 메모만 걸린다. 걸린 자리는 낱말마다 모은다.
+function mmHitsAll(n, qs){
+  var all = [], i, h;
+  for(i = 0; i < qs.length; i++){ h = mmHits(n, qs[i]); if(!h.length) return []; all = all.concat(h); }
+  return all;
+}
+// opt.before: 걸린 곳을 누르면 메모를 열기 전에 부른다(찾기 화면 닫기). opt.redraw: 「더 보기」 뒤에 다시 그릴 것.
+function mmDrawFound(host, notes, raw, opt){
+  var qs = mmWords(raw), groups = [], total = 0;
+  notes.forEach(function(n){ var h = mmHitsAll(n, qs); if(h.length){ groups.push({ n:n, h:h }); total += h.length; } });
   if(!groups.length){ host.appendChild(el('div', 'empty', '찾는 메모가 없습니다.')); return; }
   host.appendChild(el('div', 'mm-fsum', '메모 ' + groups.length + '개 · ' + total + '곳'));
   groups.forEach(function(g){
     var n = g.n, card = el('div', 'mm-fnote'), th = g.h[0].k === 'title' ? g.h[0] : null;
     var title = (n.title || '').trim();
     var tb = el('button', 'mm-ft' + (title ? '' : ' none'), th ? mmSnip(th) : mmEsc(title || '제목 없음'));
-    tb.onclick = function(){ mmGoto(n.id, th); };
+    tb.onclick = function(){ if(opt && opt.before) opt.before(); mmGoto(n.id, th); };
     card.appendChild(tb);
     var rest = g.h.filter(function(h){ return h.k !== 'title'; });
     var show = mmQMore[n.id] ? rest : rest.slice(0, 3);
@@ -9231,12 +9501,12 @@ function mmDrawFound(host, notes, raw){
       if(h.day) r.appendChild(el('span', 'dt', Number(h.day.slice(5, 7)) + '/' + Number(h.day.slice(8, 10))));
       var pre = h.k === 'item' ? (h.done ? '✓ ' : '☐ ') : h.k === 'cell' ? '▦ ' : '';
       r.appendChild(el('span', 's', mmEsc(pre) + mmSnip(h)));
-      r.onclick = function(){ mmGoto(n.id, h); };
+      r.onclick = function(){ if(opt && opt.before) opt.before(); mmGoto(n.id, h); };
       card.appendChild(r);
     });
     if(rest.length > show.length){
       var m = el('button', 'mm-fmore', '이 메모에서 ' + (rest.length - show.length) + '곳 더 보기');
-      m.onclick = function(){ mmQMore[n.id] = 1; mmDrawList(); };
+      m.onclick = function(){ mmQMore[n.id] = 1; (opt && opt.redraw ? opt.redraw : mmDrawList)(); };
       card.appendChild(m);
     }
     host.appendChild(card);
@@ -9900,7 +10170,24 @@ function mmItemRow(b, it){
   var an = el('button', 'mm-addnote' + (it.note ? '' : ' can'), '＋ 덧글');
   an.addEventListener('mousedown', function(e){ e.preventDefault(); });
   an.onclick = function(){ nt.style.display = ''; an.classList.remove('can'); nt.focus(); };
-  mid.appendChild(nt); mid.appendChild(an);
+  // 날짜를 붙이면 홈의 「챙길 것」에 나온다(체크하면 사라진다)
+  var du = el('input', 'mm-idue'); du.type = 'date'; du.value = it.due || '';
+  du.setAttribute('aria-label', '언제까지');
+  if(!it.due) du.style.display = 'none';
+  du.addEventListener('change', function(){
+    it.due = du.value || ''; mmTouch(it); mmSaveSoon();
+    if(!it.due) du.style.display = 'none';
+    ad.classList.toggle('can', !it.due);
+  });
+  du.addEventListener('focus', function(){ row.classList.add('focus'); });
+  du.addEventListener('blur', function(){
+    if(!du.value) du.style.display = 'none';
+    setTimeout(function(){ mmItemBlur(it, row); }, 150);
+  });
+  var ad = el('button', 'mm-addnote' + (it.due ? '' : ' can'), '＋ 날짜');
+  ad.addEventListener('mousedown', function(e){ e.preventDefault(); });
+  ad.onclick = function(){ du.style.display = ''; ad.classList.remove('can'); du.focus(); try{ du.showPicker(); }catch(e){} };
+  mid.appendChild(nt); mid.appendChild(du); mid.appendChild(an); mid.appendChild(ad);
   var whos = el('div', 'mm-whos'), w1 = mmWho(it.by, ''), w2 = it.done ? mmWho(it.doneBy, 'chk') : null;
   if(w1) whos.appendChild(w1);
   if(w2) whos.appendChild(w2);
@@ -11219,6 +11506,7 @@ function mmSyncNow(){
     if(!mmErr) mmLast = Date.now();
     if(!mmErr && upFail) mmErr = '사진·녹음 ' + upFail + '개를 아직 올리지 못했습니다.\n다음에 저절로 다시 올립니다.';
     if(got) mmAfterRemote();
+    if(got && curPage === 'home'){ try{ renderHome(); }catch(e){} }   // 「챙길 것」의 메모 할 일이 바뀌었을 수 있다
     if(!(r && r.err)) mmPhotoRetry();   /* 전부 미리 받지 않는다 — 화면에 떠 있는 것만 다시 받아 본다 */
     /* 완전히 지운 블록의 파일 — 이 폰 것을 먼저, 그다음 창고 것 */
     if(!(r && r.err)) mmFileGc().then(function(){ return mmFileRemoteGc(); });
@@ -11275,7 +11563,7 @@ function memoBoot(){
   $('#mmr-ok').onclick = mmRecSave;
   $('#mmr-x').onclick = mmRecCancel;
   document.addEventListener('visibilitychange', function(){ if(document.hidden && mmRec && mmRec.state === 'rec') mmRecStop(); });
-  $('#mm-q').addEventListener('input', function(){ mmQ = this.value; mmQMore = {}; mmDrawList(); });
+  $('#mm-q').onclick = function(){ openFind(null, 'mm'); };   // 메모 찾기도 한 곳(찾기 화면)에서 한다
   $('#mm-me').onclick = function(){ mmPickMe(); };
   $('#mm-back').onclick = mmCloseNote;
   $('#mm-pin').onclick = function(){
