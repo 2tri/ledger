@@ -202,6 +202,10 @@ select{appearance:none;-webkit-appearance:none;
 .cal .bar.s{border-radius:3px 0 0 3px}                                   /* 시작 날 — 왼쪽만 둥글게 */
 .cal .bar.e{border-radius:0 3px 3px 0;width:calc(100% - 1px)}            /* 끝나는 날 */
 .cal .bar.s.e{border-radius:3px;left:0;width:100%}                       /* 하루짜리 */
+.evtime{display:flex;align-items:stretch;gap:8px}
+.evtime input{flex:1;min-width:0;min-height:52px;text-align:left}   /* 폰에서는 빈 시각 칸이 납작해진다 */
+.evtime input::-webkit-date-and-time-value{text-align:left}
+.evtime .btn{width:auto;flex:none;margin:0;padding:0 16px}
 .ev-row{display:flex;align-items:center;gap:10px;padding:13px 14px;background:var(--card);
   border-radius:var(--r2);border:var(--cardline);margin-bottom:8px;width:100%;text-align:left}
 /* 다른 폰에서 새로 적거나 고친 일정 — 그 날 목록에서 청록으로 강조 · 달력 칸은 날짜에 청록 테 */
@@ -1741,7 +1745,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-31 10:05';
+var APP_TOUCHED = '12-31 10:45';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -1827,7 +1831,7 @@ function evNewSave(){ try{ localStorage.setItem(EV_NEW_KEY, JSON.stringify(evNew
 /* 일정에서 「고쳤다」로 볼 내용 — 옛 기록은 해마다·D+·끝날 칸이 비어 있을 수 있어 같은 뜻으로 맞춰서 비교한다 */
 function evSig(e){
   return JSON.stringify([e.title || '', e.who, e.yearly == null ? e.kind === 'anniv' : !!e.yearly,
-    e.dplus == null ? e.kind === 'since' : !!e.dplus, e.date || '', e.md || '', !!e.lunar, e.lmd || '', e.end || '', e.memo || '']);
+    e.dplus == null ? e.kind === 'since' : !!e.dplus, e.date || '', e.md || '', !!e.lunar, e.lmd || '', e.end || '', e.memo || '', evTime(e)]);
 }
 /* 맞추기로 들어온 것 표시 — 새로 적은 뒤 또 고쳐도 「새로」로 둔다 */
 function evNewAdd(list){
@@ -3669,7 +3673,7 @@ function renderHome(){
              같은 것은 **왜 그렇게 넣었는지 남긴 기록**이지 매일 볼 것이 아니다.
              홈은 「무엇이 언제」만. 자세한 것은 일정 탭에서 본다. */
           var ep = x.dsEnd.split('-');
-          var dayTxt = Number(pp[1])+'월 '+Number(pp[2])+'일'
+          var dayTxt = Number(pp[1])+'월 '+Number(pp[2])+'일' + (evTime(x.e) ? ' '+evTime(x.e) : '')
                      + (x.dsEnd!==x.ds ? (' ~ ' + (ep[1]!==pp[1] ? Number(ep[1])+'월 ' : '')
                                           + Number(ep[2])+'일') : '');
           eb.innerHTML='<span><b>'+mmEsc(x.e.title||'이름 없음')+'</b> <span class="muted">· '+when+'</span></span>'
@@ -4464,8 +4468,9 @@ function txMatches(t, q){
 function findEvents(q){
   var ws=findWords(q), t=todayStr(), y=+t.slice(0,4), out=[];
   liveEvents().forEach(function(e){
-    var hay=((e.title||'')+' '+(e.memo||'')).toLowerCase();
-    if(!ws.every(function(x){ return hay.indexOf(x.w) >= 0; })) return;
+    var hay=((e.title||'')+' '+(e.memo||'')).toLowerCase(), hm=evTime(e);
+    // 시각은 「15:00」처럼 「:」 을 넣어 찾을 때만 견준다 — 「1」을 쳤을 때 15:00 이 걸리지 않게
+    if(!ws.every(function(x){ return hay.indexOf(x.w) >= 0 || (x.w.indexOf(':') >= 0 && hm.indexOf(x.w) >= 0); })) return;
     var ds=e.date||'';
     if(e.yearly){
       var a=evDateIn(e, y);
@@ -4476,7 +4481,7 @@ function findEvents(q){
   out.sort(function(a,b){
     var fa=(a.ds>=t), fb=(b.ds>=t);
     if(fa!==fb) return fa ? -1 : 1;
-    if(a.ds===b.ds) return 0;
+    if(a.ds===b.ds){ var ta=evTime(a.e), tb=evTime(b.e); return ta<tb ? -1 : ta>tb ? 1 : 0; }
     return fa ? (a.ds<b.ds ? -1 : 1) : (a.ds<b.ds ? 1 : -1);
   });
   return out;
@@ -4849,7 +4854,7 @@ function drawFindOther(q0, evHits){
       var box=el('div'); box.style.flex='1';
       box.appendChild(el('div','nm', mmEsc(e.title || '(이름 없음)')));
       var sub=[];
-      if(x.ds) sub.push(Number(x.ds.slice(0,4))+'년 '+Number(x.ds.slice(5,7))+'월 '+Number(x.ds.slice(8,10))+'일');
+      if(x.ds) sub.push(Number(x.ds.slice(0,4))+'년 '+Number(x.ds.slice(5,7))+'월 '+Number(x.ds.slice(8,10))+'일'+(evTime(e) ? ' '+evTime(e) : ''));
       if(e.yearly) sub.push(e.lunar ? '해마다 · 음력' : '해마다');
       sub.push(e.who===2 ? '공동' : (DB.people[e.who] || ''));
       if(e.memo) sub.push(e.memo);
@@ -8132,6 +8137,14 @@ function holidayShort(nm){
 }
 
 function liveEvents(){ return (DB.events||[]).filter(function(e){ return !e.deleted; }); }
+/* 일정의 시각 「15:00」. 없으면 빈 글자(2026-12-31). 칸이 없어서 이름이나 메모에 시각을 적고 있었다.
+   사용자가 전·후 그림을 보고: 「그림대로 넣어 줘」.
+   시작 시각 하나뿐이고, 안 적은 일정에는 time 칸 자체를 만들지 않는다(옛 기록을 건드리지 않으려고).
+   「해마다」와 「D-day」는 그날 하루가 뜻이라 시각을 안 본다. */
+function evTime(e){
+  if(!e || e.yearly || e.dplus) return '';
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(e.time || '') ? e.time : '';
+}
 // 2월 29일은 윤년이 아닌 해에는 2월 28일로 본다
 function mdInYear(md, year){
   if(md === '02-29' && !((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0)) md = '02-28';
@@ -8452,8 +8465,12 @@ function drawCalDay(){
     b.appendChild(hr);
   }
 
-  var list = dayEvents(calSel);
-  list.forEach(function(e){
+  /* 시각이 없는 것(하루 종일)이 먼저, 그다음 이른 시각부터. 여러 날짜리는 시작하는 날에만 시각으로 줄 세운다.
+     달력 칸의 막대 순서는 건드리지 않으려고 여기서만 줄 세운다. */
+  var tmAt = function(e){ return evSpanAt(e, calSel).s === calSel ? evTime(e) : ''; };
+  var list = dayEvents(calSel).map(function(e, n){ return { e:e, t:tmAt(e), n:n }; });
+  list.sort(function(a, b){ return a.t < b.t ? -1 : a.t > b.t ? 1 : a.n - b.n; });
+  list.map(function(x){ return x.e; }).forEach(function(e){
     var row = el('button', 'ev-row');
     var t = el('i', 'dot'); t.style.background = evColor(e);
     row.appendChild(t);
@@ -8464,11 +8481,11 @@ function drawCalDay(){
     var sp0 = evSpanAt(e, calSel), s0 = sp0.s, e0 = sp0.e;
     if(e0 && e0 !== s0){
       var a = s0.split('-'), z = e0.split('-');
-      sub.push(Number(a[1])+'월 '+Number(a[2])+'일 ~ '
+      sub.push(Number(a[1])+'월 '+Number(a[2])+'일'+(evTime(e) ? ' '+evTime(e) : '')+' ~ '
              + (z[1]!==a[1] ? Number(z[1])+'월 ' : '') + Number(z[2])+'일');
       if(e.yearly) sub.push(e.lunar ? '해마다 · 음력' : '해마다');
     }else{
-      sub.push(e.yearly ? (e.lunar ? '해마다 · 음력' : '해마다') : '이 날');
+      sub.push(e.yearly ? (e.lunar ? '해마다 · 음력' : '해마다') : (evTime(e) || '이 날'));
     }
     if(e.dplus && e.date) sub.push(dLabel(e));
     sub.push(e.who === 2 ? '공동' : (DB.people[e.who] || ''));
@@ -8559,7 +8576,13 @@ function comingEvents(days){
      });
     });
   });
-  out.sort(function(a,b){ return a.gap - b.gap; });
+  /* 같은 날이면 시각이 있는 것을 이른 순으로 먼저. 홈은 네 줄까지만 보여서, 시각 없는 것을 먼저 두면
+     정작 시각에 맞춰 가야 할 약속이 밀려나 안 보인다(그날 목록은 다 보이므로 시각 없는 것이 먼저다). */
+  out.forEach(function(x, n){ x.n = n; });
+  out.sort(function(a,b){
+    var ta = evTime(a.e) || '99', tb = evTime(b.e) || '99';
+    return a.gap - b.gap || (ta < tb ? -1 : ta > tb ? 1 : a.n - b.n);
+  });
   return out;
 }
 
@@ -8680,6 +8703,22 @@ function drawEvent(){
   }
   b.appendChild(el('div', 'fld'));
 
+  if(!d.yearly && !d.dplus){
+    b.appendChild(fldLabel('시각 (안 적어도 됩니다)'));
+    var tw = el('div', 'evtime'), ci = el('input'), cx = el('button', 'btn', '지우기');
+    ci.type = 'time'; ci.value = evTime(d);
+    ci.setAttribute('aria-label', '시각');
+    /* 🚨 여기서는 화면을 다시 그리지 않는다. 폰의 시각 바퀴는 돌릴 때마다 바뀌었다고 알려 오는데,
+       그때마다 다시 그리면 「시」만 고른 채로 바퀴가 닫힌다. */
+    var showX = function(){ cx.style.display = d.time ? '' : 'none'; };
+    ci.oninput = ci.onchange = function(){ d.time = ci.value; showX(); };
+    cx.onclick = function(){ d.time = ''; ci.value = ''; showX(); };
+    showX();
+    tw.appendChild(ci); tw.appendChild(cx);
+    b.appendChild(tw);
+    b.appendChild(el('div', 'fld'));
+  }
+
   /* 🚨 문구는 **한 단어**로 짧게 간다(2026-08-26 사용자 지적).
      「여러 날에 걸칩니다」 같은 서술문은 *단순하지도 세련되지도 않다*는 것.
      🚨 「기간」 체크는 아예 없앴다 — 날짜 칸 두 개로 저절로 드러나기 때문. */
@@ -8767,7 +8806,7 @@ $('#vs-save').onclick = function(){
   var kind = d.yearly ? 'anniv' : (d.dplus ? 'since' : 'plan');
   /* 끝나는 날은 「여러 날」을 켰고 시작보다 뒤일 때만 담는다.
      거꾸로 적힌 것을 그대로 담으면 나중에 읽는 쪽이 매번 걸러야 한다. */
-  var endVal = (d.end && d.date && d.end > d.date) ? d.end : '';
+  var endVal = (d.end && d.date && d.end > d.date) ? d.end : '', tmVal = evTime(d);
   if(!DB.events) DB.events = [];
   if(evEditId){
     var cur = null, i;
@@ -8777,16 +8816,19 @@ $('#vs-save').onclick = function(){
       cur.lmd = d.lmd; cur.date = d.date; cur.who = d.who; cur.memo = d.memo;
       cur.yearly = !!d.yearly; cur.dplus = !!d.dplus;
       cur.end = endVal;
+      if(tmVal) cur.time = tmVal; else delete cur.time;
       cur.updated = Date.now();
     }
   }else{
-    DB.events.push({ id:uid(), title:d.title, kind:kind, md:d.md, lunar:!!d.lunar,
-                     lmd:d.lmd, date:d.date, who:d.who, memo:d.memo,
-                     yearly:!!d.yearly, dplus:!!d.dplus,
-                     end:endVal,
-                     updated:Date.now(), deleted:false });
+    var ne = { id:uid(), title:d.title, kind:kind, md:d.md, lunar:!!d.lunar,
+               lmd:d.lmd, date:d.date, who:d.who, memo:d.memo,
+               yearly:!!d.yearly, dplus:!!d.dplus,
+               end:endVal,
+               updated:Date.now(), deleted:false };
+    if(tmVal) ne.time = tmVal;
+    DB.events.push(ne);
   }
-  if(!save()) return;
+  if(!save()){ if(!evEditId) DB.events.pop(); return; }   // 새로 넣은 것은 도로 뺀다 — 다시 누르면 두 줄이 된다
   $('#vsheet').style.display = 'none';
   /* 달력에 뜨는 것이면 그 날로 옮겨 준다. D+ 전용은 달력에 없으니 그대로 둔다. */
   if(!d.yearly && !d.dplus && d.date){ calSel = d.date; calYM = ymOf(d.date); }
