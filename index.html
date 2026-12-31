@@ -1741,7 +1741,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-31 08:03';
+var APP_TOUCHED = '12-31 10:05';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -2627,11 +2627,49 @@ function wageFromTransfer(d){
       + '[취소] 아니요, 적혀 있는 돈이 섞여 있습니다\n  · '+(cut>0 ? '월급 '+wonx(cut)+'으로 적습니다' : '월급은 따로 적지 않습니다'))) rest = cut;
   }
   if(rest<=0) return null;
-  DB.tx.push({ id:ruleTxId(wr.id, ym), ts:Date.now()+1, date:d.date, type:'income',
+  var row={ id:ruleTxId(wr.id, ym), ts:Date.now()+1, date:d.date, type:'income',
     amount:rest, cat:wr.cat||'급여', payId:'', fromId:'', toId:d.fromId,
     memo:wr.title||'월급', who:(wr.who===1?1:0), ruleId:wr.id,
-    target:(wr.target||DEF_TARGET), updated:Date.now(), deleted:false });
-  return { title:(wr.title||'월급'), amount:rest };
+    target:(wr.target||DEF_TARGET), updated:Date.now(), deleted:false };
+  /* 그 달 월급 줄은 고유번호가 정해져 있다. 전에 지운 줄이 있으면 새로 넣지 않고 그 줄을 다시 쓴다(2026-12-31) —
+     새로 넣으면 같은 고유번호가 두 줄이 되어, 두 폰을 맞출 때 지운 쪽이 이길 수 있다. */
+  var same=null, was=null;
+  DB.tx.forEach(function(t){ if(t.id===row.id && (!same || same.deleted)) same=t; });
+  if(same && !same.deleted) row.id=uid();   // 날짜를 다른 달로 옮겨 둔 줄이 이 번호를 쓰고 있다 — 덮지 않는다
+  else if(same){
+    was=JSON.parse(JSON.stringify(same));
+    row.updated=Math.max(row.updated, (+same.updated||0)+1);
+    txSet(same, row);
+  }
+  if(!was) DB.tx.push(row);
+  return { title:(wr.title||'월급'), amount:rest,
+           back:function(){ if(was) txSet(same, was); } };   // 저장하지 못했을 때 되돌리는 것
+}
+/* 급여 옮김을 고치거나 지울 때 짝인 월급 줄 (2026-12-31).
+   옮김을 적으면 위에서 월급 줄을 같이 만드는데, 옮김만 고치거나 지우면 월급은 처음 금액 그대로 남아
+   그 달 수입과 월급 통장 잔액이 틀어졌다. 사용자: 「11번 5번 둘 다 고쳐 줘」.
+   저절로 바꾸지 않고 꼭 묻는다 — 월급은 정말 들어왔고 옮기지만 않은 경우가 있다. */
+// 이 줄을 고친 시각. 상대 폰 시계가 빨라 앞선 시각이 적혀 있어도 이번 고침이 밀리지 않게 그보다 뒤로 적는다
+function stampAfter(t){ return Math.max(Date.now(), (+t.updated||0)+1); }
+function wageRowOf(t){
+  if(!t || t.type!=='transfer' || !t.ruleId || !t.fromId) return null;
+  var wr=wageRuleOf(ruleById(t.ruleId)), ym=ymOf(t.date), w=null, n=0;
+  if(!wr || ruleMakesTx(wr)) return null;   // 저절로 적히는 월급은 옮김이 만든 것이 아니다
+  DB.tx.forEach(function(x){
+    if(!x.deleted && x.type==='income' && x.ruleId===wr.id && x.toId===t.fromId && ymOf(x.date)===ym){ w=x; n++; }
+  });
+  return n===1 ? w : null;
+}
+/* 옮긴 돈이 amount 로 바뀌면 월급은 얼마인가. 옮긴 돈과 월급의 차이가 그 통장에 적힌 다른 수입(수당 등)으로
+   설명되면 그 차이는 그대로 둔다. 설명되지 않으면(월급만 손으로 고쳐 둔 것) 0 — 묻지 않는다.
+   고친 뒤의 차이가 이미 설명되면 월급은 맞는 것이다(수당까지 옮긴 것으로 고친 경우) — 지금 금액 그대로. */
+function wageAfter(w, t, amount){
+  var ym=ymOf(t.date), fixed=wageIncomeInto(t.fromId, ym, ruleById(w.ruleId)||{})-w.amount;
+  var other=incomeInto(t.fromId, ym)-w.amount-fixed, gap=t.amount-w.amount;
+  var known=[0, fixed, other, fixed+other];
+  if(known.indexOf(amount-w.amount)>=0) return w.amount;
+  if(known.indexOf(gap)<0) return 0;
+  return Math.max(0, amount-gap);
 }
 
 /* 지갑(네이버페이 등)에 충전한 것을 「옮김」으로 같이 적어 준다.
@@ -5823,7 +5861,7 @@ function commitTx(keepOpen){
   }
   /* 종류를 바꿔 저장할 때 쓰지 않는 칸을 비운다.
      안 비우면 「옮김인데 결제수단이 남아 있는」 기록이 생겨 나중에 헷갈린다. */
-  var madeWage = null, madeTopUp = null, madeInst = null;
+  var madeWage = null, madeTopUp = null, madeInst = null, fixWage = false;
   var n0=DB.tx.length, r0=DB.rules.length;
   if(draft.type==='transfer'){ draft.payId=''; }
   else if(draft.type==='income'){ draft.payId=''; draft.fromId=''; draft.notSave=false; }
@@ -5832,10 +5870,23 @@ function commitTx(keepOpen){
     var i, f=null;
     for(i=0;i<DB.tx.length;i++) if(DB.tx[i].id===editingId) f=DB.tx[i];
     if(f){
+      /* 급여 옮김을 고치면 짝인 월급도 같이 고칠지 묻는다. 달이 바뀌거나 종류·통장을 바꾼 것은 건드리지 않는다 */
+      var pw=(draft.type==='transfer' && draft.fromId===f.fromId && !draft.unlink && ymOf(draft.date)===ymOf(f.date)) ? wageRowOf(f) : null;
+      if(pw){
+        var pa=(draft.amount!==f.amount && wageAfter(pw, f, draft.amount)) || pw.amount;
+        var pd=(pw.date===f.date) ? draft.date : pw.date;
+        if((pa!==pw.amount || pd!==pw.date) && confirm('같이 적힌 월급 「'+(pw.memo||'월급')+'」도 고칠까요?\n\n'
+            + '[확인] 월급도 같이 고칩니다\n'
+            + (pa!==pw.amount ? '  · '+wonx(pw.amount)+' → '+wonx(pa)+'\n' : '')
+            + (pd!==pw.date ? '  · '+(+pw.date.slice(8,10))+'일 → '+(+pd.slice(8,10))+'일\n' : '')
+            + '[취소] 옮긴 것만 고칩니다')){
+          pw.amount=pa; pw.date=pd; pw.updated=stampAfter(pw); fixWage=true;
+        }
+      }
       f.type=draft.type; f.amount=draft.amount; f.cat=draft.cat; f.payId=draft.payId;
       f.memo=draft.memo; f.who=draft.who; f.date=draft.date;
       f.target=draft.target; f.notSave=(draft.type==='transfer' && !!draft.notSave);
-      f.fromId=draft.fromId; f.toId=draft.toId; f.updated=Date.now();
+      f.fromId=draft.fromId; f.toId=draft.toId; f.updated=stampAfter(f);
       if(draft.unlink) delete f.ruleId;
     }
   }else if(!draft.ruleId && instCount(draft)>=2){
@@ -5872,7 +5923,7 @@ function commitTx(keepOpen){
      시트도 닫지 않는다 — 닫으면 적은 내용이 화면에서도 사라진다. */
   if(!save()){
     // 저장하지 못했으면 방금 넣은 줄을 도로 뺀다(다시 누르면 겹치지 않게)
-    if(!editingId){ DB.tx.length=n0; DB.rules.length=r0; }
+    if(!editingId){ DB.tx.length=n0; DB.rules.length=r0; if(madeWage) madeWage.back(); }
     if(typeof hit !== 'undefined' && hit) draft.ruleId='';   // 분류를 바꿔 다시 저장하면 다시 찾게
     return;
   }
@@ -5899,7 +5950,7 @@ function commitTx(keepOpen){
     draft.ruleId='';  /* 어느 반복의 것인지도 건마다 다르다 */
     drawSheet(); $('#sh-body').scrollTop=0;
   }else{
-    toast(editingId ? '고쳤습니다' : (msg || '저장했습니다'));
+    toast(editingId ? (fixWage ? '고쳤습니다 · 월급도 같이' : '고쳤습니다') : (msg || '저장했습니다'));
     closeSheet(); go(curPage);
   }
 }
@@ -5924,17 +5975,51 @@ $('#sh-del').onclick=function(){
       + '[확인] 할부 전체를 지웁니다\n(이미 적힌 회차와 앞으로 적힐 회차 모두)\n'
       + '[취소] 이 회차만 지웁니다');
   }
-  var gone=[];
+  /* 급여 옮김이면 짝인 월급을 어떻게 할지 묻는다. 그 달에 같은 곳으로 옮긴 것이 또 있으면(다시 적고 옛것을 지우는 중)
+     월급까지 지우면 안 되므로, 그것이 다시 적은 급여인지부터 묻는다. ＋ 로 다시 적은 것은 반복에 이어져 있지 않아
+     「어디서 → 어디로」로 찾고, 맞다고 하면 이어 준다(안 이으면 홈에 「안 함」으로 다시 뜬다).
+     적혀 있는 상금·수당과 금액이 딱 같으면 그 돈을 옮긴 것이라 묻지 않는다. */
+  var gone=[], pw=all ? null : wageRowOf(cur), wg=null, wgOld=null, wgTo=null;
+  if(pw){
+    var ym=ymOf(cur.date), mine=liveTx().filter(function(x){
+      return x.id!==cur.id && x.type==='transfer' && x.fromId===cur.fromId && ymOf(x.date)===ym;
+    });
+    var twin=mine.filter(function(x){ return x.ruleId===cur.ruleId; }), again=twin;
+    if(!twin.length){
+      again=mine.filter(function(x){
+        return !x.ruleId && x.toId===cur.toId && !liveTx().some(function(y){
+          return y.type==='income' && y.id!==pw.id && y.toId===cur.fromId && ymOf(y.date)===ym && y.amount===x.amount;
+        });
+      });
+      if(again.length>1) again=again.filter(function(x){ return x.amount*2>=cur.amount && cur.amount*2>=x.amount; });
+    }
+    var rx=again.length===1 ? again[0] : null, wa=rx ? wageAfter(pw, cur, rx.amount) : 0, took=false;
+    if(wa){
+      took=(wa===pw.amount) || confirm('같은 달에 같은 곳으로 옮긴 '+wonx(rx.amount)+'이 있습니다.\n그것이 다시 적은 급여인가요?\n\n'
+        + '[확인] 네 · 월급 「'+(pw.memo||'월급')+'」도 거기에 맞춥니다\n  · '+wonx(pw.amount)+' → '+wonx(wa)+'\n'
+        + '[취소] 아니요, 다른 옮김입니다');
+      if(took){
+        if(wa!==pw.amount){ wg=pw; wgOld=wg.amount; wg.amount=wa; wg.updated=stampAfter(wg); }
+        if(!rx.ruleId){ rx.ruleId=cur.ruleId; rx.updated=stampAfter(rx); wgTo=rx; }
+      }
+    }
+    if(!took && !twin.length && confirm('같이 적힌 월급 「'+(pw.memo||'월급')+'」 '+wonx(pw.amount)+'이 남습니다.\n\n'
+        + '[확인] 월급도 같이 지웁니다\n[취소] 월급은 그대로 둡니다')){
+      wg=pw; wg.deleted=true; wg.updated=stampAfter(wg); gone.push(wg);
+    }
+  }
   for(i=0;i<DB.tx.length;i++){
     var t=DB.tx[i];
-    if(t.id===editingId || (all && t.ruleId===ir.id && !t.deleted)){ t.deleted=true; t.updated=Date.now(); gone.push(t); }
+    if(t.id===editingId || (all && t.ruleId===ir.id && !t.deleted)){ t.deleted=true; t.updated=stampAfter(t); gone.push(t); }
   }
   if(all){ ir.deleted=true; ir.updated=Date.now(); }
   save(); closeSheet(); go(curPage);
   // 몇 초 동안만 「되돌리기」를 보여 준다
-  mmSnack(all ? '모두 지웠습니다' : '지웠습니다', function(){
+  mmSnack(all ? '모두 지웠습니다' : (wg ? (wgOld===null ? '월급까지 지웠습니다' : '지우고 월급을 고쳤습니다') : '지웠습니다'), function(){
     var now=Date.now();
-    gone.forEach(function(x){ x.deleted=false; x.updated=now; });
+    if(wg && wgOld!==null){ wg.amount=wgOld; wg.updated=stampAfter(wg); }
+    if(wgTo){ delete wgTo.ruleId; wgTo.updated=stampAfter(wgTo); }
+    gone.forEach(function(x){ x.deleted=false; x.updated=Math.max(now, (+x.updated||0)+1); });
     if(all && ir){ ir.deleted=false; ir.updated=now; }
     save(); go(curPage); toast('되돌렸습니다');
   });
@@ -6968,10 +7053,21 @@ function drawRules(){
   });
 }
 var rdraft=null, rEditId=null;
+/* 정기지출의 「누가」 (2026-12-31). 고르는 칸이 없어서 늘 첫 번째 사람 것으로 적혔고, 홈의 「사람별」이 틀어졌다.
+   사용자: 「11번은 고쳐야겟는데」. 빠지는 통장·카드를 고르면 그 주인으로 맞춰 준다. 직접 골랐거나,
+   전부터 통장 주인과 다른 사람으로 정해 둔 반복이면 그대로 둔다. 공동 통장은 지금 고른 사람 그대로. */
+var rWhoSet=false;   // 이번에 연 화면에서 직접 골랐나
+function ruleWhoFollow(oldFrom){
+  var a=assetById(rdraft.fromId), o=assetById(oldFrom), w=a ? ownerOf(a) : 2;
+  if(rWhoSet || w===2) return;
+  if(rEditId && !(o && ownerOf(o)===rdraft.who)) return;
+  rdraft.who=w;
+}
 $('#rs-add').onclick=function(){ openRule(null); };
 function openRule(r){
   var bk=banks();
-  if(r){ rEditId=r.id; rdraft=JSON.parse(JSON.stringify(r)); $('#es-title').textContent='반복 고치기'; $('#es-del').style.display=''; }
+  rWhoSet=false;
+  if(r){ rEditId=r.id; rdraft=JSON.parse(JSON.stringify(r)); rdraft.who=(r.who===1?1:0); $('#es-title').textContent='반복 고치기'; $('#es-del').style.display=''; }
   else{
     rEditId=null;
     rdraft={ title:'', kind:'transfer', day:25, amount:0, fromId:(bk[0]?bk[0].id:''),
@@ -6990,7 +7086,14 @@ function drawRule(){
   var seg=el('div','seg'); seg.style.gridTemplateColumns='repeat(3,1fr)';
   [['income','월급·수입'],['transfer','자동이체'],['expense','정기지출']].forEach(function(p){
     var btn=el('button', rdraft.kind===p[0]?'on':'', p[1]);
-    btn.onclick=function(){ rdraft.kind=p[0]; drawRule(); };
+    btn.onclick=function(){
+      rdraft.kind=p[0];
+      if(!rEditId){   // 새 반복 — 지출은 통장 주인부터, 옮김은 고르는 칸이 없으니 처음 값으로
+        if(p[0]==='expense') ruleWhoFollow('');
+        else if(p[0]==='transfer'){ rdraft.who=0; rWhoSet=false; }
+      }
+      drawRule();
+    };
     seg.appendChild(btn);
   });
   b.appendChild(seg);
@@ -7107,14 +7210,23 @@ function drawRule(){
     var ch=el('div','chips');
     DB.people.forEach(function(nm,i){
       var btn=el('button',(rdraft.who===i?'on ':'')+'p'+i, mmEsc(nm));
-      btn.onclick=function(){ rdraft.who=i; drawRule(); };
+      btn.onclick=function(){ rdraft.who=i; rWhoSet=true; drawRule(); };
       ch.appendChild(btn);
     });
     b.appendChild(ch);
     b.appendChild(el('div','fld'));
   }else{
     b.appendChild(fldLabel('무엇으로 빠지나'));
-    b.appendChild(chipRow2(payables(), rdraft.fromId, function(id){ rdraft.fromId=id; drawRule(); }));
+    b.appendChild(chipRow2(payables(), rdraft.fromId, function(id){ var of=rdraft.fromId; rdraft.fromId=id; ruleWhoFollow(of); drawRule(); }));
+    b.appendChild(el('div','fld'));
+    b.appendChild(fldLabel('누가'));
+    var wh=el('div','chips');
+    DB.people.forEach(function(nm,i){
+      var btn=el('button',(rdraft.who===i?'on ':'')+'p'+i, mmEsc(nm));
+      btn.onclick=function(){ rdraft.who=i; rWhoSet=true; drawRule(); };
+      wh.appendChild(btn);
+    });
+    b.appendChild(wh);
     b.appendChild(el('div','fld'));
     b.appendChild(fldLabel('분류'));
     var g=el('div','grid4');
@@ -7202,7 +7314,7 @@ $('#es-save').onclick=function(){
       }
     }
     had = ruleAutoCount(rEditId);
-    if(had>0 && ruleShape(old)!==ruleShape(d)){
+    if(had>0 && ruleShape(old,true)!==ruleShape(d,true)){
       rebuild = confirm('이 반복이 저절로 만든 기록이 '+had+'건 있습니다.\n\n'
         + '[확인] 그 기록을 새 내용으로 다시 만듭니다\n'
         + '  · 손으로 고친 금액·날짜도 새 내용으로 바뀝니다\n'
@@ -7210,18 +7322,42 @@ $('#es-save').onclick=function(){
         + '[취소] 옛 기록은 그대로 두고,\n앞으로 생길 것만 새 내용으로 만듭니다');
     }
   }
+  /* 「누가」를 바꿨으면 지난 기록도 바꿀지 따로 묻는다. 금액과 날짜는 건드리지 않는다.
+     「금액이 매달 다름」처럼 손으로 적어 이은 기록도 같이 본다. */
+  var whoTx=[];
+  if(old && d.kind!=='transfer' && old.kind===d.kind && (old.who===1?1:0)!==(d.who===1?1:0)){
+    whoTx=liveTx().filter(function(t){
+      return t.ruleId===rEditId && t.type===d.kind && (t.who===1?1:0)!==(d.who===1?1:0)
+          && !(rebuild && String(t.id).indexOf('R'+rEditId+'_')===0);   // 다시 만드는 줄은 거기서 바뀐다
+    });
+    if(whoTx.length && !confirm('이 반복으로 적힌 지난 기록 '+whoTx.length+'건도 「'+(DB.people[d.who===1?1:0]||'')+'」 것으로 바꿀까요?\n\n'
+        + '[확인] 지난 기록도 바꿉니다\n  · 금액과 날짜는 그대로입니다\n'
+        + '[취소] 앞으로 생길 것만 바꿉니다')) whoTx=[];
+  }
+  var whoWas=whoTx.map(function(t){ return JSON.parse(JSON.stringify(t)); });
+  whoTx.forEach(function(t){
+    // 아무도 손대지 않은 저절로 줄이라는 표시는 남긴다 — 상대가 손으로 적은 같은 것이 늦게 와도 한 줄로 정리되게
+    var auto=(t.updated===1 || t.tidy===t.updated), at=stampAfter(t);
+    t.who=(d.who===1?1:0); t.updated=at;
+    if(auto) t.tidy=at;
+  });
   if(rEditId){
     var i;
     for(i=0;i<DB.rules.length;i++) if(DB.rules[i].id===rEditId){ d.id=rEditId; d.deleted=false; DB.rules[i]=d; }
   }else{ d.id=uid(); d.deleted=false; DB.rules.push(d); }
-  save();
+  if(!save()){   // 저장하지 못했으면 되돌리고 화면을 그대로 둔다 — 「저장했습니다」라고 하지 않는다
+    if(old) DB.rules=DB.rules.map(function(r){ return r===d ? old : r; });
+    else DB.rules.pop();
+    whoTx.forEach(function(t, n){ txSet(t, whoWas[n]); });
+    return;
+  }
   if(!fill) ruleSkipMonths(d, gap);
   var made=0, wiped=0;
   if(rebuild){ var rr=rebuildRule(rEditId); wiped=rr.wiped; made=rr.made; }
   else made=runRules();
   $('#esheet').style.display='none';
   toast(rebuild ? ('기록 '+made+'건을 새 내용으로 다시 만들었습니다' + (wiped ? (' · '+wiped+'건 지움') : ''))
-                : (made?('저장하고 '+made+'건 기록했습니다'):'저장했습니다'));
+                : (made?('저장하고 '+made+'건 기록했습니다'):(whoTx.length?('저장했습니다 · 지난 기록 '+whoTx.length+'건도 바꿨습니다'):'저장했습니다')));
   drawRules(); renderAsset();
 };
 $('#es-del').onclick=function(){
@@ -7240,9 +7376,10 @@ $('#es-del').onclick=function(){
         각 단계에서 그 자리에서 바로 등록하게 한다.
    ============================================================================ */
 // 반복이 만드는 기록의 내용·기간을 정하는 칸만 모은 글자열(바뀌었는지 비교용)
-function ruleShape(r){
+// noWho: 사람은 빼고 견준다 — 사람만 바꿨을 때 지난 금액까지 새 금액으로 덮지 않으려고(2026-12-31)
+function ruleShape(r, noWho){
   return JSON.stringify([r.kind, r.title||'', +r.day||1, +r.amount||0, r.fromId||'', r.toId||'',
-    r.cat||'', r.who===1?1:0, r.target||DEF_TARGET, r.since||'', r.until||'',
+    r.cat||'', noWho?0:(r.who===1?1:0), r.target||DEF_TARGET, r.since||'', r.until||'',
     r.inst ? [r.inst.n, r.inst.total] : 0, ruleMakesTx(r)]);
 }
 function guideOpen(){ return $('#gsheet').style.display==='flex'; }
