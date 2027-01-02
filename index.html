@@ -286,7 +286,6 @@ select{appearance:none;-webkit-appearance:none;
 }
 @media (max-width:551px){#fab{right:18px}}
 #fab.hidden{display:none}
-#fab:active{transform:scale(.94)}
 
 /* ============================================================
    홈
@@ -297,7 +296,7 @@ select{appearance:none;-webkit-appearance:none;
 .trio>div,.trio>button{padding:13px 6px;text-align:center;border-right:1px solid var(--line);
   display:block;width:100%}
 .trio>div:last-child,.trio>button:last-child{border-right:none}
-.trio>button:active{background:var(--accent-soft)}
+.trio>button.tapdim{background:var(--accent-soft)}
 /* 내역 요약의 입금·지출 칸을 걸러 보는 중일 때(2026-09-02) — 다른 시트의 .seg.on 과 같은 뜻 */
 .trio>button.on{background:var(--accent-soft)}
 .trio .lbl{font-size:13px;color:var(--sub);margin-bottom:4px;font-weight:600}
@@ -326,7 +325,7 @@ select{appearance:none;-webkit-appearance:none;
 .tx-line .t2 b.who0{color:var(--p0)}
 .tx-line .t2 b.who1{color:var(--p1)}
 .tx-line .amt{font-size:16.5px;font-weight:800;flex:none;letter-spacing:-.5px}
-.tx-line:active{opacity:.55}
+.tx-line.tapdim{opacity:.55}
 /* 다른 폰에서 새로 들어온 줄 — 아이콘에 이미 결제자 색 점이 있어서 점 대신 글자 딱지로 */
 .tx-line .newtag{display:inline-block;vertical-align:2px;margin-right:6px;padding:1px 6px;
   border-radius:6px;background:var(--accent);color:#fff;font-size:11px;font-weight:800}
@@ -475,8 +474,13 @@ select{appearance:none;-webkit-appearance:none;
 .pad button{background:var(--card);height:62px;font-size:23px;font-weight:700}
 .pad button.act{font-size:17px;font-weight:700;color:var(--sub)}
 .pad button.save{background:var(--accent);color:#fff;font-size:17px;font-weight:800;grid-row:span 2;height:auto}
-.pad button:active{background:var(--accent-soft)}
-.pad button.save:active{opacity:.85}
+/* 🚨 숫자판은 버튼 크기를 절대 바꾸지 않는다(2027-01-02) — 안의 숫자(.pk)만 줄었다 튕기고, 버튼은 안쪽 테두리로 눌린 티만 낸다.
+   버튼을 줄이면 가장자리를 누른 손가락이 밖에 놓이거나 옆 숫자가 눌려 금액이 조용히 틀린다(시험에서 확인). */
+.pad button.tapin{background:var(--accent-soft);box-shadow:inset 0 0 0 3px var(--line)}
+.pad button.save.tapin{background:var(--accent)}
+.pad .pk{display:inline-block;pointer-events:none;--tap:.8;--tapo:1.14}
+.pad .tapin .pk{transform:scale(var(--tap));animation:tapin .07s ease-out}
+.pad .tapout .pk{animation:tapout .28s ease-out}
 
 .fld{margin-bottom:14px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -485,7 +489,7 @@ select{appearance:none;-webkit-appearance:none;
    자산
    ============================================================ */
 .asset-card{background:var(--card);border:var(--cardline);border-radius:var(--r);padding:18px;margin-bottom:10px;width:100%;text-align:left;display:block}
-.asset-card:active{opacity:.6}
+.asset-card.tapdim{opacity:.6}
 .asset-card .ah{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .asset-card .ah .nm{font-size:16px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .asset-card .ah .tag{font-size:12px;font-weight:700;padding:4px 9px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
@@ -502,7 +506,50 @@ select{appearance:none;-webkit-appearance:none;
   border-radius:var(--r2);padding:16px;font-size:16px;font-weight:700;margin-bottom:10px;letter-spacing:-.4px}
 .btn.pri{background:var(--accent);color:#fff}
 .btn.dan{color:var(--minus)}
-.btn:active{opacity:.7}
+.btn.tapdim,.btn.tapin{opacity:.7}   /* 저장 같은 넓은 버튼은 조금만 줄어서, 예전처럼 흐려지기도 해야 눌린 티가 난다 */
+.todo-ev.tapdim,.ev-row.tapdim{opacity:.55}
+/* 버튼 눌림 (2027-01-02) — 누르면 살짝 줄었다가 떼면 튕기듯 돌아온다. 사용자: 「버튼 눌림부터 해 줘」.
+   붙이고 떼는 것은 아래 「버튼 눌림」 묶음이 한다. 예전의 :active 는 아이폰에서 안 나올 수 있어 걷어 냈다.
+   줄과 카드는 크기를 안 바꾸고 색만 흐리게 한다 — 화면을 밀 때마다 들썩이지 않게.
+   「동작 줄이기」를 켠 폰에서는 움직이지 않고 흐려지기만 한다.
+   🚨 줄어드는 것은 모양뿐이고 누르는 넓이는 그대로여야 한다. 버튼이 줄면 가장자리를 누른 손가락이 버튼 밖에 놓여
+      안 눌린다(시험에서 열 번에 한 번). 그래서 ::before 가 버튼과 반대로 커져 원래 자리를 덮는다. 빼지 말 것. ::after 는 아래 탭의 알림 점이 쓴다. */
+.tapin{transform:scale(var(--tap,.94));animation:tapin .07s ease-out}   /* 덮개와 똑같은 방식으로 움직여야 틈이 안 생긴다 — transition 으로 바꾸지 말 것 */
+.tapout{transform:scale(1);animation:tapout .28s ease-out}   /* 🚨 scale(1) 을 빼면 튕김이 끝난 순간 덮개가 화면 전체로 퍼져 엉뚱한 것이 눌린다 */
+.tapw{--tap:.97;--tapo:1.008}   /* 넓은 버튼. 붙어 있는 것은 아래 줄이 이긴다 */
+.grid4 .tapin,.grid4 .tapout{border-radius:12px}
+/* 작은 버튼은 6% 만 줄면 3~4픽셀이라 눌린 줄 모른다(사용자: 「아래탭부터는 뭐가달라진지모르겟는데?」).
+   그래서 더 줄이고 바탕색도 바꾼다. 아래 탭은 뗄 때 그림만 튕긴다 — 버튼이 커지면 옆 탭을 덮으므로. */
+#nav button,.monthbar button,#fab{--tap:.86}
+.chips button,.seg button,.pp-who button,.pp-kind button{--tap:.9}
+.monthbar button,#fab{--tapo:1.08}
+#nav .tapin,.monthbar .tapin{background:var(--accent-soft);color:var(--accent)}
+#nav .tapin,#nav .tapout{border-radius:16px}
+#nav .tapout .ic{--tap:.86;--tapo:1.2;animation:tapout .28s ease-out}
+#fab.tapin{filter:brightness(.85)}
+:is(.chips,.seg,.grid4,.pp-who,.pp-kind,.pp-list) .tapin:not(.on),.pickrow.tapin{background:var(--accent-soft)}
+:is(.chips,.seg,.grid4,.pp-who,.pp-kind,.pp-list) .tapin.on{filter:brightness(.9)}   /* 이미 골라진 파란 칸은 조금 어둡게 */
+.pad .tapin,.pad .tapout{transform:none;animation:none}
+.pad .tapin::before,.pad .tapout::before{content:none}
+/* 서로 붙어 있는 버튼은 원래보다 커지지 않고, 누른 것이 옆 버튼들 밑에 깔린다 — 덮개가 조금 넘쳐도 옆 버튼을 뺏지 않게 */
+.grid4,.seg,#nav,.pp-who,.pp-kind{isolation:isolate}
+.grid4 button,.seg button,#nav button,.pp-who button,.pp-kind button{--tapo:1;z-index:var(--tapz,2)}
+.tapin{--tapz:1}
+.tapout{--tapz:0}   /* 층은 셋: 가만있는 버튼 > 지금 누른 것 > 튕기는 앞 버튼 */
+.tapin::before,.tapout::before{content:'';position:absolute;inset:var(--tapb,0)}   /* --tapb 는 그 버튼의 테두리 굵기 + 반 픽셀 */
+.tapin::before{transform:scale(calc(1/var(--tap,.94)));animation:tapin .07s ease-out}
+.tapout::before{animation:tapoutA .28s ease-out}
+@keyframes tapout{0%{transform:scale(var(--tap,.94))}50%{transform:scale(var(--tapo,1.03))}100%{transform:scale(1)}}
+@keyframes tapin{0%{transform:scale(1)}}
+@keyframes tapoutA{0%{transform:scale(calc(1/var(--tap,.94)))}50%{transform:scale(calc(1/var(--tapo,1.03)))}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .tapin{transform:none;animation:none;opacity:.6}
+  .tapout{transform:none;animation:none}
+  .tapin::before,.tapout::before{content:none}
+  #nav .tapout .ic{animation:none}
+  .grid4 .tapin,.grid4 .tapout,#nav .tapin,#nav .tapout{border-radius:0}   /* 덮개가 없으니 모서리도 깎지 않는다 — 깎인 귀퉁이는 안 눌린다 */
+  .pad .tapin .pk,.pad .tapout .pk{transform:none;animation:none}
+}
 .help>summary,.fold>summary{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .help>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
 .help>summary{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px 0}
@@ -587,7 +634,7 @@ select{appearance:none;-webkit-appearance:none;
 .mm-grp{font-size:13px;font-weight:800;color:var(--sub);margin:14px 4px 7px;letter-spacing:-.3px}
 .mm-row{display:block;width:100%;text-align:left;background:var(--card);border:var(--cardline);
   border-radius:var(--r2);padding:13px 15px;margin-bottom:8px;color:var(--txt)}
-.mm-row:active{opacity:.6}
+.mm-row.tapdim{opacity:.6}
 .mm-row .t{font-size:16px;font-weight:800;letter-spacing:-.4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-row .t.none{color:var(--dim)}
 /* 다른 폰에서 바뀐 메모 — 제목 앞 보라 점 + 무엇이 바뀌었나 */
@@ -1745,7 +1792,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '12-31 10:45';
+var APP_TOUCHED = '01-02 17:30';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -3382,6 +3429,86 @@ function go(p){
   /* 메모는 따로 떨어진 기능이라, 메모 쪽에서 무슨 일이 나도 다른 탭이 멈추지 않게 감싼다 */
   if(p==='memo'){ try{ mmShowList(); }catch(e){ console.error(e); } }
 }
+/* ── 버튼 눌림 (2027-01-02) ─────────────────────────────────────────
+   자주 누르는 버튼만: 아래 탭, ＋, 달 ‹ ›, 숫자판, 분류·통장·사람 고르기, 저장 같은 큰 버튼.
+   달력 칸, 설정의 ↑↓✕, 메모 안의 도구는 넣지 않았다.
+   🚨 누른 일을 막거나 늦추지 않는다 — 보기만 하고(passive) 모양만 바꾼다.
+   🚨 직접 눌렀을 때만 움직인다. 상대 폰 내용이 들어와 다시 그려질 때는 움직이지 않는다.
+   🚨 투명도에는 전환을 걸지 않는다 — 아이폰은 누르는 동안 투명도가 서서히 바뀌면 첫 누름을 무시할 수 있다(확인 못 함). */
+var TAP_ROW='.trio>button,.tx-line,.asset-card,.todo-row,.todo-ev,.ev-row,.mm-row';
+var TAP_BTN='#fab,#nav button,.monthbar button,.pad button,.grid4 button,.chips button,.seg button,'
+           +'.pp-who button,.pp-kind button,.pp-list button,.pickrow,.btn';
+var tapNow={}, tapLast=null, tapScroll=0;   // 손가락마다 따로 — 두 손으로 숫자를 빨리 칠 때 섞이지 않게
+function tapKind(b){ return !b || b.disabled ? '' : b.matches(TAP_ROW) ? 'row' : b.matches(TAP_BTN) ? 'btn' : ''; }
+// 덮개를 버튼 테두리까지 맞춘다
+function tapFit(b){
+  var l=b.clientLeft, t=b.clientTop;
+  b.style.setProperty('--tapb', [t, b.offsetWidth-b.clientWidth-l, b.offsetHeight-b.clientHeight-t, l].map(function(v){ return -(v+.5)+'px'; }).join(' '));
+}
+function tapShow(st){
+  clearTimeout(st.b.tapC); clearTimeout(st.b.tapT);   // 같은 버튼을 빨리 두 번 누를 때 앞엣것의 정리가 뒤엣것을 지우지 않게
+  st.b.classList.remove('tapout');
+  if(st.kind==='row'){ st.b.classList.add('tapdim'); return; }
+  st.b.classList.toggle('tapw', st.w>200);   // 넓은 버튼은 조금만 줄인다 — 같은 비율이면 양옆이 크게 움직인다
+  tapFit(st.b); st.b.classList.add('tapin');
+}
+function tapClear(st){ clearTimeout(st.t); clearTimeout(st.b.tapC); st.b.classList.remove('tapin','tapdim'); }
+// 떼는 신호를 못 받은 것까지 모두 푼다(화면이 꺼지거나 다른 앱으로 갈 때)
+function tapReset(){ Object.keys(tapNow).forEach(function(k){ tapClear(tapNow[k]); delete tapNow[k]; }); }
+function tapDown(e){
+  if(e.pointerType==='mouse' && e.button) return;
+  if(e.isPrimary || tapNow[e.pointerId]) tapReset();   // 첫 손가락이면 남아 있는 것은 모두 떼는 신호를 놓친 것이다
+  var b=e.target && e.target.closest ? e.target.closest('button') : null, kind=tapKind(b);
+  if(!kind) return;
+  var r=b.getBoundingClientRect();
+  var st={ b:b, kind:kind, x:e.clientX, y:e.clientY, l:r.left, p:r.top, w:r.width, s:b.textContent, t:0, up:0, at:performance.now() };
+  tapNow[e.pointerId]=st;
+  // 화면을 밀려고 손을 댄 것일 수 있는 곳은 잠깐 기다렸다 보인다. 밀기 시작하면 폰이 pointercancel 을 준다
+  if(b.closest('.pad,#nav,#fab')) tapShow(st);
+  else if(performance.now()-tapScroll>120) st.t=setTimeout(function(){ if(st.at>tapScroll) tapShow(st); }, 60);
+  // ↑ 밀려 가던 화면을 손으로 멈춘 것은 누른 것이 아니다
+}
+function tapMove(e){
+  var st=tapNow[e.pointerId];
+  if(st && Math.abs(e.clientX-st.x)+Math.abs(e.clientY-st.y)>14){ tapClear(st); delete tapNow[e.pointerId]; }
+}
+function tapUp(e){
+  var st=tapNow[e.pointerId]; if(!st) return;
+  delete tapNow[e.pointerId];
+  if(e.type==='pointercancel'){ tapClear(st); return; }
+  clearTimeout(st.t); st.up=performance.now(); tapLast=st;
+  if(st.kind==='row' && st.t && st.at>tapScroll) tapShow(st);   // 줄을 톡 치고 바로 떼도 눌린 것이 보이게
+  st.b.tapC=setTimeout(function(){ tapClear(st); }, 120);   // 누른 것으로 안 쳐졌으면(밖에서 뗀 것) 그냥 돌아온다
+}
+// 눌러서 화면이 다시 그려졌으면 같은 자리의 같은 버튼을 찾는다. 다른 버튼이 와 있으면 움직이지 않는다
+function tapSame(st){
+  if(st.b.isConnected) return st.b;
+  var n=document.elementFromPoint(st.x, st.y), b=n && n.closest ? n.closest('button') : null;
+  if(tapKind(b)!=='btn' || b.textContent!==st.s) return null;
+  var r=b.getBoundingClientRect();
+  return Math.abs(r.left-st.l)<3 && Math.abs(r.top-st.p)<3 ? b : null;
+}
+function tapClick(e){
+  var st=tapLast; tapLast=null;
+  if(!st || st.kind!=='btn') return;
+  tapClear(st);
+  if(performance.now()-st.up>400 || !e.target || !(e.target===st.b || st.b.contains(e.target))) return;
+  var b=tapSame(st);
+  if(!b || !b.getClientRects().length) return;   // 창이 닫혀 안 보이는 버튼에 걸어 두면 다시 열 때 튄다
+  b.classList.remove('tapout'); void b.offsetWidth;
+  b.classList.toggle('tapw', st.w>200);
+  tapFit(b); b.classList.add('tapout');
+  clearTimeout(b.tapT); b.tapT=setTimeout(function(){ b.classList.remove('tapout'); }, 320);
+}
+document.addEventListener('pointerdown', tapDown, {passive:true});
+document.addEventListener('pointerup', tapUp, {passive:true});
+document.addEventListener('pointercancel', tapUp, {passive:true});
+document.addEventListener('pointermove', tapMove, {passive:true});
+document.addEventListener('scroll', function(){ tapScroll=performance.now(); }, {passive:true, capture:true});
+document.addEventListener('visibilitychange', tapReset);
+window.addEventListener('pagehide', tapReset);
+document.addEventListener('click', tapClick);
+
 $$('#nav button').forEach(function(b){
   b.onclick=function(){
     /* 내역 탭을 하단 아이콘으로 직접 누른 것은 드릴다운이 아니다 — 「‹ 홈」을 끈다. */
@@ -5811,6 +5938,7 @@ function drawPad(){
         draft.amount=parseInt(nv,10)||0; refreshAmt();
       };
     }
+    btn.innerHTML='<span class="pk">'+btn.textContent+'</span>';   // 눌릴 때 이 글자만 움직인다
     grid.appendChild(btn);
   });
   p.appendChild(grid);
