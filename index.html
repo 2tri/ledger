@@ -1792,7 +1792,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '01-02 18:40';
+var APP_TOUCHED = '01-02 20:10';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -5092,14 +5092,17 @@ function newTxDate(){
   return todayStr();
 }
 function openSheet(tx){
-  /* 내역 탭의 찾기에서 연 것은 맨 위로 — 찾던 조건이 내역 탭에 남아 있어, 그 안내가 보여야 한다 */
-  sheetY=(curPage==='list' && $('#fsheet').style.display==='flex') ? 0 : window.scrollY;
+  sheetY=window.scrollY;
   mmSnackHide();   // 지운 뒤 뜬 「되돌리기」가 숫자판을 가리지 않게
   /* 찾기 화면(#fsheet, z-index 68)·통장 상세(#dsheet, z-index 63)가 이 시트(z-index 60)보다
      위에 뜬다. 그 화면에서 항목을 눌러 여기로 들어오면, 안 닫아줄 경우 이 화면이 열려도
      그 화면에 가려 안 보인다(찾기 화면: 2026-09-14 사용자 신고 — "닫기를 누르면 눌러져있더라".
-     통장 상세: 같은 날 전체 훑어보기에서 같은 패턴을 추가로 찾아 같이 고침). */
+     통장 상세: 같은 날 전체 훑어보기에서 같은 패턴을 추가로 찾아 같이 고침).
+     찾기는 이 창을 닫을 때 다시 연다(2027-01-02, closeSheet) — 안 열면 찾던 곳을 잃고,
+     찾던 조건이 내역 탭에 남아 내역이 걸러진 채로 보였다. */
+  findBack=null;
   if($('#fsheet').style.display==='flex'){
+    findBack=$('#fs-body').scrollTop;
     $('#fsheet').style.display='none';
     document.body.style.overflow='';
   }
@@ -5152,10 +5155,21 @@ function stayPut(y){
   refreshAfterSync();   // 설정은 다시 그리지 않는다(적던 글자가 날아간다)
   window.scrollTo(0, y);
 }
+var findBack=null;   // 찾기에서 연 것이면 찾기 안에서 보던 자리, 아니면 null
+var findHold=0;      // 찾기로 막 돌아온 동안 — 「수정 완료」를 두 번 톡톡 눌러도 둘째가 찾기의 줄이나 「닫기」를 누르지 않게
+$('#fsheet').addEventListener('click', function(e){ if(findHold){ e.stopPropagation(); e.preventDefault(); } }, true);
 function closeSheet(){
   $('#sheet').classList.remove('on');
   document.body.style.overflow='';
   draft=null; editingId=null;
+  if(findBack!==null){
+    /* 결과는 여기서 그리지 않는다 — 고치거나 지운 뒤에는 stayPut 이 그린다. 취소는 바로 아래 */
+    $('#fsheet').style.display='flex';
+    document.body.style.overflow='hidden';
+    $('#fs-body').scrollTop=findBack;
+    findBack=null;
+    clearTimeout(findHold); findHold=setTimeout(function(){ findHold=0; }, 350);
+  }
 }
 /* key 를 주면 그 칸에 이름표가 붙어서, 고른 뒤 「다음 칸으로 쉭」 갈 수 있다.
    (통합뷰어 판정화면처럼 — 손으로 스크롤하지 않게. 2026-08-31 사용자 요청) */
@@ -5477,7 +5491,11 @@ function drawPayPick(){
     var go1=el('button','act','＋ 통장·카드 만들러 가기');
     go1.style.cssText='width:100%;margin-top:9px;padding:13px;border-radius:14px;'
       + 'background:var(--accent);color:#fff;font-weight:700;font-size:15px';
-    go1.onclick=function(){ closePay(); closeSheet(); go('asset'); openGuide(); };
+    go1.onclick=function(){
+      closePay(); closeSheet();
+      if($('#fsheet').style.display==='flex') closeFind();   // 살림으로 가는 것이니 찾기가 가리지 않게
+      go('asset'); openGuide();
+    };
     b.appendChild(go1);
     return;
   }
@@ -6107,7 +6125,10 @@ $('#fab').onclick=function(){
   if(curPage==='memo'){ mmNew(); return; }     /* 메모 탭에서는 새 메모 */
   openSheet(null);
 };
-$('#sh-cancel').onclick=closeSheet;
+$('#sh-cancel').onclick=function(){
+  closeSheet();
+  if($('#fsheet').style.display==='flex') drawFindResults();   // 적는 동안 상대 폰에서 들어온 것이 보이게
+};
 $('#sh-del').onclick=function(){
   if(!editingId) return;
   if(!confirm('이 내역을 지울까요?')) return;
