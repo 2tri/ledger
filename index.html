@@ -1792,7 +1792,7 @@ var APP_BUILD = '08-31 a';
    🚨 글자(a/b/c)가 아니라 **실제 시각**을 쓴다(2026-08-27 확정) — 처음엔 판번호처럼
    글자를 올렸는데, Claude 가 안 보이는 곳에서 고칠 때마다 글자를 올려서 사용자가 보기엔
    "왜 벌써 c 냐"로 헷갈렸다. 시각은 볼 때마다 그 뜻이 그대로 보여서 헷갈릴 일이 없다. */
-var APP_TOUCHED = '01-02 17:30';
+var APP_TOUCHED = '01-02 18:40';
 
 // 이 앱이 아는 데이터 판 번호. 창고의 판이 더 높으면 합치지도 올리지도 않는다.
 var DATA_VER = 2;
@@ -5092,6 +5092,8 @@ function newTxDate(){
   return todayStr();
 }
 function openSheet(tx){
+  /* 내역 탭의 찾기에서 연 것은 맨 위로 — 찾던 조건이 내역 탭에 남아 있어, 그 안내가 보여야 한다 */
+  sheetY=(curPage==='list' && $('#fsheet').style.display==='flex') ? 0 : window.scrollY;
   mmSnackHide();   // 지운 뒤 뜬 「되돌리기」가 숫자판을 가리지 않게
   /* 찾기 화면(#fsheet, z-index 68)·통장 상세(#dsheet, z-index 63)가 이 시트(z-index 60)보다
      위에 뜬다. 그 화면에서 항목을 눌러 여기로 들어오면, 안 닫아줄 경우 이 화면이 열려도
@@ -5140,6 +5142,15 @@ function openSheet(tx){
   /* 목록을 스크롤해 내려간 채로 ＋ 를 눌러도, 입력창은 늘 맨 위에서 시작한다.
      통합뷰어 판정화면처럼 「새 화면 = 초기 상태」가 되어야 자연스럽다(2026-08-31 사용자 지적). */
   $('#sh-body').scrollTop=0;
+}
+/* 내역을 고치거나 지운 뒤, 되돌린 뒤 — 보던 자리에서 그대로 다시 그린다 (2027-01-02, 사용자가 먼저 하자고 고름).
+   예전에는 go() 를 불러 목록이 맨 위로 올라가서, 한참 내려가 고친 뒤에는 다시 찾아 내려가야 했다.
+   홈에서 지난달을 보다가 고쳐도 그 달에 그대로 있는다.
+   🚨 새로 적을 때는 쓰지 않는다 — 방금 적은 것이 보이게 맨 위로 간다. */
+var sheetY=0;   // 적는 창을 연 순간의 자리. 자판이 올라오며 화면이 밀릴 수 있어 저장할 때가 아니라 열 때 적어 둔다
+function stayPut(y){
+  refreshAfterSync();   // 설정은 다시 그리지 않는다(적던 글자가 날아간다)
+  window.scrollTo(0, y);
 }
 function closeSheet(){
   $('#sheet').classList.remove('on');
@@ -6084,7 +6095,9 @@ function commitTx(keepOpen){
     drawSheet(); $('#sh-body').scrollTop=0;
   }else{
     toast(editingId ? (fixWage ? '고쳤습니다 · 월급도 같이' : '고쳤습니다') : (msg || '저장했습니다'));
-    closeSheet(); go(curPage);
+    var ed=!!editingId;
+    closeSheet();
+    if(ed) stayPut(sheetY); else go(curPage);
   }
 }
 /* ＋ 단추는 지금 보고 있는 화면에 맞춰 하는 일이 달라진다.
@@ -6146,7 +6159,7 @@ $('#sh-del').onclick=function(){
     if(t.id===editingId || (all && t.ruleId===ir.id && !t.deleted)){ t.deleted=true; t.updated=stampAfter(t); gone.push(t); }
   }
   if(all){ ir.deleted=true; ir.updated=Date.now(); }
-  save(); closeSheet(); go(curPage);
+  save(); closeSheet(); stayPut(sheetY);
   // 몇 초 동안만 「되돌리기」를 보여 준다
   mmSnack(all ? '모두 지웠습니다' : (wg ? (wgOld===null ? '월급까지 지웠습니다' : '지우고 월급을 고쳤습니다') : '지웠습니다'), function(){
     var now=Date.now();
@@ -6154,7 +6167,7 @@ $('#sh-del').onclick=function(){
     if(wgTo){ delete wgTo.ruleId; wgTo.updated=stampAfter(wgTo); }
     gone.forEach(function(x){ x.deleted=false; x.updated=Math.max(now, (+x.updated||0)+1); });
     if(all && ir){ ir.deleted=false; ir.updated=now; }
-    save(); go(curPage); toast('되돌렸습니다');
+    save(); stayPut(window.scrollY); toast('되돌렸습니다');
   });
 };
 
